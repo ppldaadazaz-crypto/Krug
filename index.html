@@ -1,55 +1,443 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Круг</title>
-    <style>
-        body { background: #17212b; color: white; font-family: sans-serif; margin: 0; display: flex; flex-direction: column; height: 100vh; }
-        header { background: #242f3d; padding: 15px; text-align: center; font-size: 18px; font-weight: bold; }
-        #messages { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; }
-        .msg { background: #2b5278; padding: 10px; border-radius: 10px; max-width: 70%; align-self: flex-end; word-wrap: break-word; }
-        .msg.in { background: #182533; align-self: flex-start; }
-        .composer { display: flex; padding: 10px; background: #242f3d; }
-        input { flex: 1; padding: 12px; border-radius: 20px; border: none; background: #17212b; color: white; outline: none; }
-        button { background: #5eb5f7; color: white; border: none; padding: 0 20px; border-radius: 20px; margin-left: 10px; cursor: pointer; font-weight: bold; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Круг</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+  body { background:#000; height:100vh; overflow:hidden; display:flex; justify-content:center; }
+  .phone { width:100%; max-width:430px; height:100vh; background:#17212b; display:flex; flex-direction:column; position:relative; overflow:hidden; }
+  .screen { flex:1; display:flex; flex-direction:column; overflow:hidden; position:relative; }
+  .hidden { display:none !important; }
+  
+  /* ХЕДЕР */
+  .header { background:#17212b; padding:10px 14px; display:flex; align-items:center; gap:10px; border-bottom:1px solid #0e1621; flex-shrink:0; min-height:56px; z-index:10; }
+  .header h1 { font-size:19px; color:#fff; font-weight:600; flex:1; }
+  .back-btn { background:none; border:none; color:#5eb5f7; font-size:26px; cursor:pointer; padding:0 4px; line-height:1; }
+  .avatar { width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:600; color:#fff; flex-shrink:0; overflow:hidden; }
+  .avatar img { width:100%; height:100%; object-fit:cover; }
+  .header-info { flex:1; min-width:0; }
+  .header-info .name { color:#fff; font-size:16px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .header-info .status { color:#7d8b99; font-size:12px; }
+  .stars-badge { background:#2b5278; color:#ffd54f; font-size:13px; font-weight:600; padding:4px 10px; border-radius:12px; white-space:nowrap; }
+  
+  /* СПИСКИ */
+  .chat-list { flex:1; overflow-y:auto; }
+  .chat-item { display:flex; align-items:center; gap:12px; padding:10px 14px; cursor:pointer; transition:background .15s; }
+  .chat-item:active { background:#202b36; }
+  .chat-item .info { flex:1; min-width:0; }
+  .chat-item .top { display:flex; justify-content:space-between; align-items:baseline; }
+  .chat-item .name { color:#fff; font-size:15px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .chat-item .time { color:#7d8b99; font-size:11px; flex-shrink:0; margin-left:8px; }
+  .chat-item .preview { color:#7d8b99; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px; }
+  
+  /* ЧАТ */
+  .messages { flex:1; overflow-y:auto; padding:12px 10px 8px; display:flex; flex-direction:column; gap:4px; background:#0e1621; }
+  .msg-row { display:flex; }
+  .msg-row.out { justify-content:flex-end; }
+  .bubble { max-width:80%; padding:7px 11px; border-radius:14px; font-size:15px; line-height:1.35; word-wrap:break-word; color:#fff; }
+  .msg-row.in .bubble { background:#182533; border-bottom-left-radius:4px; }
+  .msg-row.out .bubble { background:#2b5278; border-bottom-right-radius:4px; }
+  .bubble .meta { font-size:11px; color:#7d8b99; text-align:right; margin-top:3px; }
+  .msg-row.out .bubble .meta { color:#a0b8cc; }
+  .sender { font-size:13px; font-weight:600; color:#5eb5f7; margin-bottom:2px; }
+  
+  /* КОМПОЗЕР */
+  .composer { display:flex; gap:6px; padding:8px 8px; background:#17212b; border-top:1px solid #0e1621; flex-shrink:0; align-items:flex-end; }
+  .composer input[type=text] { flex:1; background:#242f3d; border:none; border-radius:20px; padding:10px 14px; color:#fff; font-size:15px; outline:none; min-width:0; }
+  .composer input::placeholder { color:#7d8b99; }
+  .icon-btn { width:40px; height:40px; border-radius:50%; border:none; background:#242f3d; color:#5eb5f7; font-size:18px; cursor:pointer; flex-shrink:0; display:flex; align-items:center; justify-content:center; }
+  .icon-btn:active { background:#2b5278; }
+  .send-btn { width:42px; height:42px; border-radius:50%; border:none; background:#5eb5f7; color:#fff; font-size:18px; cursor:pointer; flex-shrink:0; display:flex; align-items:center; justify-content:center; }
+  
+  /* ЭЛЕМЕНТЫ UI */
+  .empty { color:#7d8b99; text-align:center; padding:40px 20px; font-size:14px; }
+  .section-title { color:#7d8b99; font-size:12px; padding:14px 14px 6px; text-transform:uppercase; letter-spacing:.5px; font-weight:600; }
+  .card { background:#1e2a36; border-radius:12px; padding:14px; margin:0 14px 12px; }
+  .card h4 { color:#fff; font-size:15px; margin-bottom:6px; }
+  .actions { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  
+  /* КНОПКИ */
+  .btn { flex:1; min-width:90px; padding:12px; border:none; border-radius:10px; font-size:15px; cursor:pointer; text-align:center; font-weight:500; outline:none; }
+  .btn-primary { background:#5eb5f7; color:#fff; }
+  .btn-secondary { background:#242f3d; color:#fff; }
+  .btn-danger { background:#e17076; color:#fff; }
+  
+  /* ПОДАРКИ */
+  .gift-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; padding:8px 14px; }
+  .gift-card { background:#1e2a36; border-radius:10px; padding:10px 6px; text-align:center; cursor:pointer; transition:transform .15s; }
+  .gift-card:active { transform:scale(.95); }
+  .gift-card .emoji { font-size:30px; display:block; }
+  .gift-card .gname { color:#fff; font-size:11px; margin-top:4px; }
+  .gift-card .gprice { color:#ffd54f; font-size:11px; font-weight:600; }
+  .gift-card.nft { border:1px solid #ffd54f; background:linear-gradient(135deg,#2b2200,#1e2a36); }
+  .gift-bubble { background:linear-gradient(135deg,#faa774,#e17076) !important; text-align:center; }
+  .gift-icon { font-size:28px; display:block; margin-bottom:4px; }
+  
+  /* МОДАЛКИ */
+  .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:200; display:flex; align-items:center; justify-content:center; padding:16px; animation:fadeIn .2s; }
+  .modal { background:#17212b; border-radius:16px; width:100%; max-width:400px; padding:18px; max-height:88vh; overflow-y:auto; box-shadow:0 10px 30px rgba(0,0,0,.5); }
+  .modal h3 { color:#fff; font-size:18px; margin-bottom:16px; text-align:center; font-weight:600; }
+  .modal input, .modal textarea, .modal select { width:100%; background:#242f3d; border:none; border-radius:10px; padding:12px; color:#fff; font-size:15px; outline:none; margin-bottom:8px; font-family:inherit; }
+  .modal .actions { display:flex; gap:10px; margin-top:12px; }
+  .modal .actions .btn { flex:1; padding:12px; }
+  
+  /* АВТОРИЗАЦИЯ */
+  .auth-box { flex:1; display:flex; flex-direction:column; justify-content:center; padding:24px; }
+  .auth-box h2 { color:#fff; font-size:24px; margin-bottom:8px; text-align:center; }
+  .auth-box p { color:#7d8b99; font-size:14px; text-align:center; margin-bottom:24px; }
+  .phone-input-wrap { display:flex; background:#242f3d; border-radius:12px; padding:14px; align-items:center; }
+  .phone-input-wrap span { color:#7d8b99; font-size:17px; margin-right:8px; }
+  .phone-input-wrap input { background:none; border:none; color:#fff; font-size:17px; outline:none; flex:1; letter-spacing:1px; }
+  .auth-box button { width:100%; margin-top:14px; padding:14px; border:none; border-radius:12px; font-size:16px; font-weight:600; cursor:pointer; }
+  
+  .sms-toast { position:fixed; top:20px; left:50%; transform:translateX(-50%); background:rgba(30,42,54,.95); backdrop-filter:blur(10px); border:1px solid #5eb5f7; color:#fff; padding:16px; border-radius:16px; z-index:400; width:90%; max-width:380px; box-shadow:0 10px 30px rgba(0,0,0,.6); display:flex; gap:12px; align-items:center; animation:slideDown .3s; }
+  .sms-toast .icon { width:40px; height:40px; background:#5eb5f7; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:20px; }
+  .sms-toast .t { font-size:12px; color:#7d8b99; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:2px; }
+  .sms-toast .c { font-size:20px; font-weight:700; letter-spacing:2px; color:#fff; }
+  
+  .media-bubble img { max-width:220px; border-radius:10px; display:block; }
+  .media-bubble video { max-width:220px; border-radius:10px; display:block; }
+  .voice-bubble { display:flex; align-items:center; gap:8px; }
+  .voice-bubble audio { max-width:200px; height:36px; }
+  .sticker-bubble { background:transparent !important; padding:0 !important; }
+  .sticker-bubble .sticker-content { font-size:60px; line-height:1; }
+  .sticker-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; padding:8px 14px; }
+  .sticker-card { background:#1e2a36; border-radius:10px; padding:8px; text-align:center; cursor:pointer; }
+  .sticker-card .s { font-size:32px; display:block; }
+  
+  @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+  @keyframes slideDown { from { transform:translate(-50%,-100%); opacity:0; } to { transform:translate(-50%,0); opacity:1; } }
+</style>
 </head>
 <body>
-    <header>Круг (Общий чат)</header>
-    <div id="messages"></div>
-    <div class="composer">
-        <input id="input" type="text" placeholder="Написать сообщение..." autocomplete="off">
-        <button id="send">➤</button>
+<div class="phone">
+  <!-- АВТОРИЗАЦИЯ -->
+  <div class="screen" id="authScreen"><div class="auth-box" id="authBox"></div></div>
+
+  <!-- ГЛАВНАЯ -->
+  <div class="screen hidden" id="mainScreen">
+    <div class="header">
+      <div class="avatar" id="myAvatar" style="background:#2b5278;cursor:pointer;">?</div>
+      <div class="header-info"><div class="name" id="mainTitle">Круг</div><div class="status" id="mainSub">мессенджер для своих</div></div>
+      <div class="stars-badge" id="starsBadge">⭐ 0</div>
+      <button class="back-btn" id="menuBtn" style="font-size:24px;">☰</button>
     </div>
+    <div class="chat-list" id="unifiedList"></div>
+  </div>
 
-    <script src="/socket.io/socket.io.js"></script>
-    <script>
-        const socket = io();
-        const messagesDiv = document.getElementById('messages');
-        const input = document.getElementById('input');
-        const sendBtn = document.getElementById('send');
+  <!-- ЧАТ -->
+  <div class="screen hidden" id="chatScreen">
+    <div class="header">
+      <button class="back-btn" id="backBtn">‹</button>
+      <div class="avatar" id="chatAvatar"></div>
+      <div class="header-info"><div class="name" id="chatName"></div><div class="status" id="chatStatus"></div></div>
+      <button class="back-btn" id="giftBtn" style="font-size:20px;">🎁</button>
+    </div>
+    <div class="messages" id="messages"></div>
+    <div class="composer" id="composer">
+      <button class="icon-btn" id="stickerBtn">😀</button>
+      <button class="icon-btn" id="mediaBtn">📎</button>
+      <input id="msgInput" type="text" placeholder="Сообщение" autocomplete="off">
+      <button class="icon-btn" id="voiceBtn">🎤</button>
+      <button class="send-btn" id="sendBtn">➤</button>
+    </div>
+  </div>
+</div>
 
-        function sendMessage() {
-            const text = input.value.trim();
-            if (text) {
-                socket.emit('chat message', text);
-                input.value = '';
-            }
-        }
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+const ADMIN_PHONE = '+79857977224';
 
-        sendBtn.onclick = sendMessage;
-        input.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') sendMessage();
-        });
+const GIFTS_CATALOG = [
+  { id:'g1', emoji:'🎁', name:'Подарок', price:10 }, { id:'g2', emoji:'🌹', name:'Роза', price:5 },
+  { id:'g3', emoji:'🍰', name:'Торт', price:15 }, { id:'g4', emoji:'⭐', name:'Звезда', price:20 },
+  { id:'n1', emoji:'🐸', name:'Лягушонок', price:200, nft:true }, { id:'n2', emoji:'🐸', name:'Лягушонок-босс', price:800, nft:true }
+];
+const BASE_STICKERS = ['😀','😂','🥰','😎','🤔','😴','🤯','🥳','😭','😡','🤡','👻','💀','🤖','👍','👎','👏','🙏','💪','🤝','❤️','🔥','⭐','💎','🐸','🐱','🐶','🦊','🐉','🦄'];
 
-        socket.on('chat message', (msg) => {
-            const div = document.createElement('div');
-            div.className = 'msg';
-            div.textContent = msg;
-            messagesDiv.appendChild(div);
-            messagesDiv.scrollTop = messagesDiv.scrollHeight;
-        });
-    </script>
+// Локальные данные сессии (не сохраняются на сервере для простоты)
+let DATA = {
+  user: null,
+  chats: [
+    { id:'global', type:'private', name:'Общий чат', avatar:'🌍', color:'#5eb5f7', messages:[] }
+  ],
+  pendingCode: null
+};
+
+let myStickers = BASE_STICKERS.slice(0, 12).map(c => ({ id:Date.now()+Math.random(), type:'emoji', content:c }));
+
+function nowTime() { const d = new Date(); return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function currentUser() { return DATA.user; }
+
+// Модалки
+function showModal({title, fields, confirmText='ОК', cancelText='Отмена', onConfirm}) {
+  const overlay = document.createElement('div'); overlay.className = 'modal-overlay';
+  let fieldsHtml = fields.map(f => `<input id="m_${f.id}" type="${f.type||'text'}" placeholder="${f.placeholder||''}" value="${f.value||''}">`).join('');
+  const modal = document.createElement('div'); modal.className = 'modal';
+  modal.innerHTML = `<h3>${title}</h3>${fieldsHtml}
+    <div class="actions"><button class="btn btn-secondary" id="mCancel">${cancelText}</button>
+    <button class="btn btn-primary" id="mConfirm">${confirmText}</button></div>`;
+  overlay.appendChild(modal); document.body.appendChild(overlay);
+  modal.querySelector('#mCancel').onclick = () => overlay.remove();
+  modal.querySelector('#mConfirm').onclick = () => {
+    const res = {}; fields.forEach(f => { res[f.id] = modal.querySelector(`#m_${f.id}`).value; });
+    onConfirm(res); overlay.remove();
+  };
+}
+
+// Авторизация
+function showAuthStep(step) {
+  const box = document.getElementById('authBox');
+  if (step === 'phone') {
+    box.innerHTML = `<h2>Круг</h2><p>Введи номер для входа</p>
+      <div class="phone-input-wrap"><span>+7</span><input id="phoneInput" type="tel" placeholder="(999) 123-45-67" autocomplete="off"></div>
+      <button class="btn-primary" id="phoneNext" style="margin-top:14px;">Получить код</button>`;
+    document.getElementById('phoneNext').onclick = () => {
+      let raw = document.getElementById('phoneInput').value.replace(/\D/g, '');
+      if (raw.length < 10) return alert('Введи номер полностью');
+      let phone = '+7' + raw.substring(raw.length - 10);
+      let code = String(Math.floor(1000 + Math.random()*9000));
+      DATA.pendingCode = { phone, code };
+      const toast = document.createElement('div'); toast.className = 'sms-toast';
+      toast.innerHTML = `<div class="icon">✉️</div><div><div class="t">SMS</div><div class="c">${code}</div></div>`;
+      document.body.appendChild(toast); setTimeout(() => toast.remove(), 6000);
+      showAuthStep('code');
+    };
+  } else if (step === 'code') {
+    box.innerHTML = `<h2>Введи код</h2><p>Код отправлен на ${esc(DATA.pendingCode.phone)}</p>
+      <div class="phone-input-wrap"><input id="codeInput" type="tel" placeholder="0000" maxlength="4" style="text-align:center; letter-spacing:8px; font-size:24px;"></div>
+      <button class="btn-primary" id="codeNext" style="margin-top:14px;">Войти</button>`;
+    document.getElementById('codeNext').onclick = () => {
+      if (document.getElementById('codeInput').value.trim() !== DATA.pendingCode.code) return;
+      DATA.user = { phone: DATA.pendingCode.phone, name: 'Юзер ' + DATA.pendingCode.phone.slice(-4), stars: 500, ownedGifts: [] };
+      enterMain();
+    };
+  }
+}
+
+function enterMain() {
+  document.getElementById('authScreen').classList.add('hidden');
+  document.getElementById('mainScreen').classList.remove('hidden');
+  renderAll();
+}
+
+// Рендер списка
+function renderList() {
+  const box = document.getElementById('unifiedList'); box.innerHTML = '';
+  DATA.chats.forEach(item => {
+    const last = item.messages[item.messages.length - 1]; let preview = 'Нет сообщений';
+    if (last) preview = (last.isMe ? 'Вы: ' : (last.user + ': ')) + (last.text || 'Медиа');
+    const el = document.createElement('div'); el.className = 'chat-item';
+    el.innerHTML = `<div class="avatar" style="background:${item.color}">${item.avatar}</div>
+      <div class="info"><div class="top"><span class="name">${item.name}</span><span class="time">${last?last.time:''}</span></div>
+      <div class="top"><span class="preview">${esc(preview)}</span></div></div>`;
+    el.onclick = () => openChat(item); box.appendChild(el);
+  });
+}
+
+function renderAll() {
+  const u = currentUser();
+  if (u) {
+    document.getElementById('myAvatar').textContent = u.name[0].toUpperCase();
+    document.getElementById('starsBadge').textContent = '⭐ ' + u.stars;
+  }
+  renderList();
+}
+
+// Меню
+document.getElementById('menuBtn').onclick = () => {
+  const u = currentUser(); if (!u) return;
+  const isAdmin = u.phone === ADMIN_PHONE;
+  let buttons = `<button class="btn btn-secondary" onclick="openGifts()">🎁 Магазин подарков</button>
+    <button class="btn btn-secondary" onclick="openStickers()">😀 Мои стикеры</button>`;
+  if (isAdmin) buttons += `<button class="btn btn-danger" style="margin-top:10px;" onclick="openAdmin()">⚙️ Админ-панель</button>`;
+  
+  const overlay = document.createElement('div'); overlay.className = 'modal-overlay';
+  const modal = document.createElement('div'); modal.className = 'modal';
+  modal.innerHTML = `<h3>Меню</h3><div style="display:flex; flex-direction:column; gap:8px;">${buttons}</div>
+    <button class="btn btn-danger" style="width:100%; margin-top:16px;" onclick="location.reload()">Выйти</button>`;
+  overlay.appendChild(modal); document.body.appendChild(overlay);
+  overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+  window.currentOverlay = overlay;
+};
+function closeMenu() { if (window.currentOverlay) window.currentOverlay.remove(); }
+
+// Магазин
+window.openGifts = function() {
+  closeMenu(); const u = currentUser(); if (!u) return;
+  const overlay = document.createElement('div'); overlay.className = 'modal-overlay';
+  const modal = document.createElement('div'); modal.className = 'modal';
+  let html = `<h3>Магазин</h3><div style="color:#ffd54f; text-align:center; margin-bottom:10px; font-weight:600;">Твой баланс: ⭐ ${u.stars}</div>`;
+  html += `<div style="max-height:400px; overflow-y:auto;"><div class="section-title">Обычные</div><div class="gift-grid">`;
+  GIFTS_CATALOG.filter(g=>!g.nft).forEach(g => {
+    html += `<div class="gift-card" onclick="buyGift('${g.id}')"><span class="emoji">${g.emoji}</span><span class="gname">${g.name}</span><span class="gprice">⭐ ${g.price}</span></div>`;
+  });
+  html += `</div><div class="section-title">NFT</div><div class="gift-grid">`;
+  GIFTS_CATALOG.filter(g=>g.nft).forEach(g => {
+    html += `<div class="gift-card nft" onclick="buyGift('${g.id}')"><span class="emoji">${g.emoji}</span><span class="gname">${g.name}</span><span class="gprice">⭐ ${g.price}</span></div>`;
+  });
+  html += `</div></div>`;
+  modal.innerHTML = html;
+  overlay.appendChild(modal); document.body.appendChild(overlay);
+  overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+  window.currentOverlay = overlay;
+};
+
+window.buyGift = function(gid) {
+  const u = currentUser(); if (!u) return;
+  const g = GIFTS_CATALOG.find(x=>x.id===gid);
+  if (u.stars < g.price) { alert('Не хватает звёзд!'); return; }
+  u.stars -= g.price; u.ownedGifts.push({ giftId:g.id, emoji:g.emoji });
+  renderAll(); closeMenu(); 
+  socket.emit('chat message', { user: u.name, text: 'подарил ' + g.name, emoji: g.emoji, isGift: true, time: nowTime() });
+};
+
+// Стикеры
+window.openStickers = function() {
+  closeMenu(); const u = currentUser(); if (!u) return;
+  const overlay = document.createElement('div'); overlay.className = 'modal-overlay';
+  const modal = document.createElement('div'); modal.className = 'modal';
+  let html = `<h3>Стикеры</h3><div class="sticker-grid">`;
+  myStickers.forEach(st => { html += `<div class="sticker-card"><span class="s">${st.content}</span></div>`; });
+  html += `</div>`;
+  modal.innerHTML = html;
+  overlay.appendChild(modal); document.body.appendChild(overlay);
+  overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+  window.currentOverlay = overlay;
+};
+
+window.openAdmin = function() {
+  closeMenu();
+  const overlay = document.createElement('div'); overlay.className = 'modal-overlay';
+  const modal = document.createElement('div'); modal.className = 'modal';
+  modal.innerHTML = `<h3>Админ-панель</h3><p style="color:#fff">Ты админ!</p>
+    <button class="btn btn-danger" style="width:100%; margin-top:10px;" onclick="this.closest('.modal-overlay').remove()">Закрыть</button>`;
+  overlay.appendChild(modal); document.body.appendChild(overlay);
+  overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+  window.currentOverlay = overlay;
+};
+
+// ЧАТ
+let currentChat = null;
+function openChat(item) {
+  currentChat = item; renderAll();
+  document.getElementById('chatAvatar').textContent = item.avatar;
+  document.getElementById('chatAvatar').style.background = item.color;
+  document.getElementById('chatName').textContent = item.name;
+  document.getElementById('chatStatus').textContent = 'онлайн';
+  document.getElementById('messages').innerHTML = '';
+  item.messages.forEach(addMessageToUI);
+  document.getElementById('mainScreen').classList.add('hidden');
+  document.getElementById('chatScreen').classList.remove('hidden');
+}
+document.getElementById('backBtn').onclick = () => {
+  document.getElementById('chatScreen').classList.add('hidden');
+  document.getElementById('mainScreen').classList.remove('hidden');
+  currentChat = null; renderAll();
+};
+
+function addMessageToUI(m) {
+  const box = document.getElementById('messages');
+  const row = document.createElement('div'); row.className = 'msg-row ' + (m.from === 'out' ? 'out' : 'in');
+  let inner = '', extra = '';
+  if (m.isGift) {
+    extra = 'gift-bubble';
+    inner = `<span class="gift-icon">${m.emoji}</span>${esc(m.text)}`;
+  } else if (m.sticker) {
+    extra = 'sticker-bubble';
+    inner = `<div class="sticker-content">${m.sticker}</div>`;
+  } else if (m.voice) {
+    inner = `<div class="voice-bubble"><audio controls src="${m.voice}"></audio></div>`;
+  } else if (m.media) {
+    inner = m.isVideo ? `<div class="media-bubble"><video controls src="${m.media}"></video></div>` : `<div class="media-bubble"><img src="${m.media}"></div>`;
+  } else {
+    if (m.user && m.from === 'in') inner += `<div class="sender">${esc(m.user)}</div>`;
+    inner += esc(m.text);
+  }
+  row.innerHTML = `<div class="bubble ${extra}">${inner}<div class="meta">${m.time}</div></div>`;
+  box.appendChild(row); box.scrollTop = box.scrollHeight;
+}
+
+// Сокет
+socket.on('chat message', (msg) => {
+  if (!currentChat) return;
+  msg.from = msg.user === currentUser().name ? 'out' : 'in';
+  currentChat.messages.push(msg);
+  addMessageToUI(msg);
+  renderList(); 
+});
+
+// Отправка
+document.getElementById('sendBtn').onclick = () => {
+  const input = document.getElementById('msgInput'); const text = input.value.trim();
+  if (!text || !currentChat) return;
+  socket.emit('chat message', { user: currentUser().name, text, time: nowTime() });
+  input.value = '';
+};
+document.getElementById('msgInput').addEventListener('keypress', (e) => { if (e.key === 'Enter') document.getElementById('sendBtn').click(); });
+
+// Медиа
+document.getElementById('mediaBtn').onclick = () => {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,video/*';
+  inp.onchange = () => {
+    const f = inp.files[0]; if (!f) return;
+    const isVideo = f.type.startsWith('video');
+    const r = new FileReader();
+    r.onload = () => {
+      const msg = { user: currentUser().name, media:r.result, isVideo, time:nowTime() };
+      socket.emit('chat message', msg);
+    };
+    r.readAsDataURL(f);
+  };
+  inp.click();
+};
+
+// Голосовые
+let mediaRecorder = null, audioChunks = [], isRecording = false;
+document.getElementById('voiceBtn').onclick = () => {
+  if (!currentChat) return;
+  if (!isRecording) {
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+      mediaRecorder = new MediaRecorder(stream); audioChunks = [];
+      mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(audioChunks, { type:'audio/webm' });
+        const r = new FileReader();
+        r.onload = () => { socket.emit('chat message', { user: currentUser().name, voice:r.result, time:nowTime() }); };
+        r.readAsDataURL(blob); stream.getTracks().forEach(t => t.stop());
+      };
+      mediaRecorder.start(); isRecording = true;
+      document.getElementById('voiceBtn').style.color = '#e17076';
+    }).catch(() => alert('Нет доступа к микрофону'));
+  } else {
+    if (mediaRecorder) mediaRecorder.stop(); isRecording = false;
+    document.getElementById('voiceBtn').style.color = '#5eb5f7';
+  }
+};
+
+// Стикеры в чат
+document.getElementById('stickerBtn').onclick = () => {
+  const overlay = document.createElement('div'); overlay.className = 'modal-overlay';
+  const modal = document.createElement('div'); modal.className = 'modal';
+  let html = `<h3>Стикеры</h3><div class="sticker-grid">`;
+  myStickers.forEach(st => { html += `<div class="sticker-card" onclick="sendSticker('${st.content}')"><span class="s">${st.content}</span></div>`; });
+  html += `</div>`;
+  modal.innerHTML = html;
+  overlay.appendChild(modal); document.body.appendChild(overlay);
+  overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+  window.currentOverlay = overlay;
+};
+window.sendSticker = function(content) {
+  socket.emit('chat message', { user: currentUser().name, sticker: content, time: nowTime() });
+  closeMenu();
+};
+
+// Старт
+showAuthStep('phone');
+</script>
 </body>
 </html>
