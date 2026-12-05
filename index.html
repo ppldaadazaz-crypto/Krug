@@ -6,7 +6,7 @@
   <title>Круг — Мессенджер</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>
     tailwind.config = {
@@ -26,7 +26,6 @@
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       -webkit-tap-highlight-color: transparent;
     }
-    /* Тонкий скроллбар */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 9999px; }
@@ -36,16 +35,49 @@
       from { opacity: 0; transform: translateY(6px) scale(0.98); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
     .msg-animate { animation: msgIn 0.18s ease-out forwards; }
+    .sticker-float { animation: floatSlow 2.8s ease-in-out infinite; }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200">
+
+  <!-- Имитация входящего SMS-уведомления -->
+  <div id="sms-toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] hidden w-[92%] max-w-sm rounded-2xl bg-slate-900/95 dark:bg-slate-800/95 text-white border border-indigo-500/40 shadow-2xl p-3.5 backdrop-blur-md">
+    <div class="flex items-start gap-3">
+      <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 text-lg">💬</div>
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-emerald-400">SMS • Круг</span>
+          <span class="text-[10px] text-slate-400">сейчас</span>
+        </div>
+        <p id="sms-toast-text" class="text-xs text-slate-200 mt-0.5 leading-relaxed"></p>
+      </div>
+      <button id="close-sms-toast" type="button" class="text-slate-400 hover:text-white text-xs p-1">✕</button>
+    </div>
+  </div>
+
+  <!-- Обычный тост уведомлений -->
+  <div id="app-toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-[90] hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-xs font-semibold shadow-xl"></div>
+
+  <!-- Экран блокировки (если пользователь забанен) -->
+  <div id="banned-overlay" class="fixed inset-0 z-[80] hidden items-center justify-center bg-slate-950/90 backdrop-blur-md p-4">
+    <div class="max-w-sm w-full rounded-2xl bg-slate-900 border border-rose-500/40 p-6 text-center space-y-3 shadow-2xl">
+      <div class="w-14 h-14 rounded-2xl bg-rose-500/20 text-rose-400 flex items-center justify-center text-3xl mx-auto">🚫</div>
+      <h2 class="text-lg font-bold text-white">Аккаунт заблокирован</h2>
+      <p id="banned-reason" class="text-xs text-slate-300 leading-relaxed">Администратор ограничил вам доступ к чату.</p>
+      <p class="text-[11px] text-slate-500">Вы сможете снова писать после разблокировки.</p>
+    </div>
+  </div>
 
   <!-- Основной контейнер -->
   <div id="app" class="flex h-full w-full max-w-7xl mx-auto md:p-3 lg:p-4">
     <div class="flex w-full h-full bg-white dark:bg-slate-900 md:rounded-2xl md:border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden relative">
 
-      <!-- Сайдбар (комнаты и пользователи) -->
+      <!-- Сайдбар -->
       <aside id="sidebar" class="w-full md:w-80 lg:w-84 shrink-0 border-r border-slate-200 dark:border-slate-800 flex flex-col bg-slate-50/70 dark:bg-slate-900/95 absolute md:static inset-0 z-20 transition-transform duration-200">
         <!-- Шапка сайдбара -->
         <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
@@ -62,25 +94,28 @@
             </div>
           </div>
           <div class="flex items-center gap-1">
+            <button id="admin-panel-btn" type="button" title="Админ-панель" class="hidden p-2 rounded-xl bg-amber-500/15 text-amber-500 hover:bg-amber-500/25 transition font-bold text-sm">
+              👑
+            </button>
             <button id="theme-toggle" type="button" title="Сменить тему" class="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition">
               <svg id="icon-sun" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
               <svg id="icon-moon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
             </button>
-            <button id="profile-btn" type="button" title="Профиль" class="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition">
+            <button id="profile-btn" type="button" title="Мой профиль" class="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
             </button>
           </div>
         </div>
 
-        <!-- Поиск -->
+        <!-- Поиск каналов и @юзов -->
         <div class="p-3">
           <div class="relative">
             <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-            <input id="search-input" type="text" placeholder="Поиск чатов..." class="w-full pl-9 pr-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition" />
+            <input id="search-input" type="text" placeholder="Поиск чатов или @юз..." class="w-full pl-9 pr-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition" />
           </div>
         </div>
 
-        <!-- Список комнат -->
+        <!-- Списки комнат, ЛС и людей -->
         <div class="flex-1 overflow-y-auto px-2 pb-3 space-y-4">
           <div>
             <div class="px-2.5 mb-1.5 flex items-center justify-between">
@@ -92,7 +127,7 @@
 
           <div>
             <div class="px-2.5 mb-1.5 flex items-center justify-between">
-              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">В сети</span>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Профили и ЛС</span>
               <span id="online-count" class="text-[11px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 font-medium">1</span>
             </div>
             <div id="users-list" class="space-y-1"></div>
@@ -101,17 +136,21 @@
 
         <!-- Карточка текущего пользователя -->
         <div class="p-3 border-t border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/80 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5 min-w-0">
+          <button id="open-my-card-btn" type="button" class="flex items-center gap-2.5 min-w-0 text-left hover:opacity-90 transition">
             <div id="my-avatar" class="w-9 h-9 rounded-full flex items-center justify-center text-white font-semibold text-sm shrink-0 bg-indigo-500">?</div>
             <div class="min-w-0">
-              <div id="my-name" class="text-sm font-semibold truncate">Гость</div>
-              <div class="text-xs text-emerald-500 flex items-center gap-1">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> В сети
+              <div class="flex items-center gap-1">
+                <span id="my-name" class="text-sm font-semibold truncate">Гость</span>
+                <span id="my-admin-badge" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 font-bold">ADMIN</span>
+              </div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 truncate">
+                <span id="my-username-label">@guest</span>
+                <span class="text-amber-500 font-semibold">⭐ <span id="my-stars-count">50</span></span>
               </div>
             </div>
-          </div>
+          </button>
           <button id="edit-name-btn" type="button" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 font-medium transition shrink-0">
-            Имя
+            Профиль
           </button>
         </div>
       </aside>
@@ -132,6 +171,9 @@
           </div>
 
           <div class="flex items-center gap-1.5">
+            <button id="nft-shop-btn" type="button" title="NFT и Звёзды" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 text-amber-500 hover:bg-amber-500/25 text-xs font-semibold flex items-center gap-1 transition">
+              <span>💎</span><span class="hidden sm:inline">NFT</span>
+            </button>
             <button id="clear-chat-btn" type="button" title="Очистить историю локально" class="p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
             </button>
@@ -139,9 +181,7 @@
         </header>
 
         <!-- Лента сообщений -->
-        <div id="messages-container" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/50 dark:bg-slate-950/40">
-          <!-- Сообщения рендерятся сюда -->
-        </div>
+        <div id="messages-container" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/50 dark:bg-slate-950/40"></div>
 
         <!-- Индикатор набора текста -->
         <div id="typing-bar" class="px-4 py-1 text-xs text-slate-400 h-6 flex items-center gap-1.5 opacity-0 transition-opacity">
@@ -162,21 +202,37 @@
           <button id="cancel-reply-btn" type="button" class="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">✕</button>
         </div>
 
+        <!-- Превью прикреплённого медиа -->
+        <div id="media-preview-bar" class="hidden mx-4 mb-2 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
+          <div id="media-preview-content" class="flex items-center gap-2.5 min-w-0"></div>
+          <button id="cancel-media-btn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500">✕</button>
+        </div>
+
         <!-- Панель ввода -->
         <footer class="p-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 relative">
-          <!-- Быстрый выбор эмодзи -->
-          <div id="emoji-popover" class="hidden absolute bottom-16 left-3 p-2 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xl flex flex-wrap gap-1 w-64 z-30">
-            <!-- Заполняется JS -->
+          <!-- Поповер: Эмодзи / Стикеры / NFT -->
+          <div id="emoji-popover" class="hidden absolute bottom-16 left-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xl w-72 sm:w-80 z-30 overflow-hidden">
+            <div class="flex border-b border-slate-200 dark:border-slate-700 text-xs font-semibold">
+              <button type="button" data-tab="emoji" class="picker-tab flex-1 py-2.5 text-indigo-500 border-b-2 border-indigo-500">Эмодзи</button>
+              <button type="button" data-tab="stickers" class="picker-tab flex-1 py-2.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">Стикеры</button>
+              <button type="button" data-tab="nfts" class="picker-tab flex-1 py-2.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">💎 NFT</button>
+            </div>
+            <div id="picker-content" class="p-2.5 max-h-60 overflow-y-auto"></div>
           </div>
 
-          <form id="message-form" class="flex items-end gap-2">
-            <button id="emoji-btn" type="button" title="Эмодзи" class="p-2.5 rounded-xl text-slate-500 hover:text-indigo-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
+          <form id="message-form" class="flex items-end gap-1.5 sm:gap-2">
+            <button id="emoji-btn" type="button" title="Эмодзи, стикеры, NFT" class="p-2.5 rounded-xl text-slate-500 hover:text-indigo-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </button>
 
+            <label for="media-file-input" title="Отправить фото или видео" class="p-2.5 rounded-xl text-slate-500 hover:text-indigo-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+            </label>
+            <input id="media-file-input" type="file" accept="image/*,video/*" class="hidden" />
+
             <textarea id="message-input" rows="1" placeholder="Написать сообщение..." class="flex-1 resize-none max-h-32 px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500/50 focus:bg-white dark:focus:bg-slate-800 focus:outline-none transition leading-relaxed"></textarea>
 
-            <button type="submit" title="Отправить" class="p-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-medium text-sm flex items-center gap-1.5 shadow-md shadow-indigo-600/20 transition shrink-0">
+            <button type="submit" title="Отправить" class="p-2.5 px-3.5 sm:px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-medium text-sm flex items-center gap-1.5 shadow-md shadow-indigo-600/20 transition shrink-0">
               <span class="hidden sm:inline">Отправить</span>
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
             </button>
@@ -186,25 +242,58 @@
     </div>
   </div>
 
-  <!-- Модальное окно профиля / входа -->
-  <div id="name-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+  <!-- Модальное окно регистрации по телефону + SMS + @юз -->
+  <div id="name-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
     <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
       <div class="text-center space-y-1">
         <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white font-bold text-xl flex items-center justify-center mx-auto mb-2">К</div>
-        <h3 class="text-lg font-bold">Добро пожаловать в Круг</h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400">Выберите имя и цвет аватара для общения</p>
+        <h3 id="auth-modal-title" class="text-lg font-bold">Вход в Круг</h3>
+        <p id="auth-modal-subtitle" class="text-xs text-slate-500 dark:text-slate-400">Введите номер телефона для получения кода</p>
       </div>
-      <form id="name-form" class="space-y-4">
+
+      <!-- Шаг 1: Телефон -->
+      <div id="auth-step-phone" class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Номер телефона</label>
+          <input id="phone-input" type="tel" placeholder="+7 999 123 45 67" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <button id="send-sms-btn" type="button" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition">
+          Получить код по SMS
+        </button>
+      </div>
+
+      <!-- Шаг 2: Код из SMS -->
+      <div id="auth-step-code" class="hidden space-y-3">
+        <div class="text-xs text-center text-slate-400">
+          Код отправлен на <span id="sms-phone-display" class="font-semibold text-slate-200"></span>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Код из SMS (4 цифры)</label>
+          <input id="sms-code-input" type="text" maxlength="4" inputmode="numeric" placeholder="••••" class="w-full text-center tracking-[0.5em] text-lg font-bold px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <p id="sms-error" class="hidden text-xs text-rose-500 text-center">Неверный код, проверьте уведомление сверху</p>
+        <div class="flex gap-2">
+          <button id="back-to-phone-btn" type="button" class="px-3 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-medium">Назад</button>
+          <button id="verify-sms-btn" type="button" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition">Подтвердить</button>
+        </div>
+      </div>
+
+      <!-- Шаг 3: Профиль (@username, имя, цвет) -->
+      <form id="name-form" class="hidden space-y-3">
         <div>
           <label class="block text-xs font-medium text-slate-500 mb-1">Ваше имя</label>
           <input id="username-input" type="text" maxlength="24" required placeholder="Например, Алексей" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Юзернейм (@юз)</label>
+          <input id="handle-input" type="text" maxlength="20" required placeholder="@alexey" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
         <div>
           <label class="block text-xs font-medium text-slate-500 mb-1.5">Цвет аватара</label>
           <div id="color-picker" class="flex items-center justify-between gap-2"></div>
         </div>
         <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition">
-          Войти в чат
+          Сохранить и войти
         </button>
       </form>
     </div>
@@ -225,72 +314,179 @@
     </div>
   </div>
 
+  <!-- Модальное окно чужого / своего профиля -->
+  <div id="user-profile-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between">
+        <div class="flex items-center gap-3">
+          <div id="up-avatar" class="w-14 h-14 rounded-2xl flex items-center justify-center text-white text-xl font-bold bg-indigo-500"></div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <h3 id="up-name" class="text-base font-bold"></h3>
+              <span id="up-badge" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 font-bold">ADMIN</span>
+            </div>
+            <div id="up-handle" class="text-xs text-indigo-400 font-medium"></div>
+            <div class="text-xs text-amber-500 font-semibold mt-0.5">⭐ <span id="up-stars">0</span> звёзд</div>
+          </div>
+        </div>
+        <button id="close-up-modal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-200">✕</button>
+      </div>
+
+      <div>
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Коллекция NFT</div>
+        <div id="up-nfts" class="grid grid-cols-3 gap-2 max-h-40 overflow-y-auto"></div>
+      </div>
+
+      <div id="up-actions" class="flex flex-wrap gap-2 pt-1"></div>
+    </div>
+  </div>
+
+  <!-- Модальное окно магазина NFT и Звёзд -->
+  <div id="nft-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">Магазин NFT и Звёзды</h3>
+          <p class="text-xs text-slate-400">Ваш баланс: <span class="text-amber-500 font-bold">⭐ <span id="shop-stars">0</span></span></p>
+        </div>
+        <button id="close-nft-modal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-200">✕</button>
+      </div>
+      <div id="nft-shop-grid" class="grid grid-cols-2 gap-2.5 max-h-72 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- Админ-панель (только для +79857977224) -->
+  <div id="admin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-amber-500/40 p-5 shadow-2xl space-y-4 max-h-[90dvh] flex flex-col">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">👑</span>
+          <div>
+            <h3 class="text-base font-bold">Админ-панель Круг</h3>
+            <p class="text-[11px] text-amber-400">Доступ подтверждён (+79857977224)</p>
+          </div>
+        </div>
+        <button id="close-admin-modal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-200">✕</button>
+      </div>
+
+      <!-- Вкладки админки -->
+      <div class="flex gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-semibold">
+        <button type="button" data-atab="users" class="admin-tab flex-1 py-2 rounded-lg bg-indigo-600 text-white">Баны / Юзеры</button>
+        <button type="button" data-atab="stars" class="admin-tab flex-1 py-2 rounded-lg text-slate-500">⭐ Звёзды</button>
+        <button type="button" data-atab="nft" class="admin-tab flex-1 py-2 rounded-lg text-slate-500">💎 Админ-NFT</button>
+      </div>
+
+      <div id="admin-tab-content" class="flex-1 overflow-y-auto space-y-3 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- Просмотр картинки на весь экран -->
+  <div id="lightbox-modal" class="fixed inset-0 z-[95] hidden items-center justify-center bg-black/90 p-4">
+    <button id="close-lightbox" type="button" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 text-white text-lg">✕</button>
+    <img id="lightbox-img" src="" alt="Просмотр" class="max-w-full max-h-[90dvh] rounded-xl object-contain" />
+  </div>
+
   <script>
-    // =========================================================================
-    // НАСТРОЙКА СОБЫТИЙ СЕРВЕРА (поменяйте имена событий, если в server.js другие)
-    // =========================================================================
+    const ADMIN_PHONE = '79857977224';
+
     const SERVER_CONFIG = {
-      emitMessage: 'chat message', // событие отправки сообщения на сервер
-      onMessage: 'chat message',   // событие получения сообщения с сервера
-      emitJoin: 'join',            // событие входа пользователя / выбора комнаты
-      emitTyping: 'typing',        // событие "печатает..."
+      emitMessage: 'chat message',
+      onMessage: 'chat message',
+      emitJoin: 'join',
+      emitTyping: 'typing',
       onTyping: 'typing',
-      onUsers: 'users',            // список пользователей онлайн
-      onHistory: 'history',        // история сообщений при подключении
+      onUsers: 'users',
+      onHistory: 'history',
     };
 
     const AVATAR_COLORS = ['#6366f1', '#8b5cf6', '#ec4899', '#f43f5e', '#f59e0b', '#10b981', '#06b6d4', '#3b82f6'];
     const EMOJIS = ['👍', '❤️', '😂', '🔥', '🎉', '😮', '😢', '👏', '🚀', '✨', '👀', '💯', '🤝', '🙏', '😎', '🤔'];
 
-    // Состояние приложения
+    const STICKERS = [
+      { id: 'st1', emoji: '🚀', label: 'Погнали!', bg: 'from-indigo-500 to-purple-600' },
+      { id: 'st2', emoji: '😎', label: 'На стиле', bg: 'from-amber-400 to-orange-500' },
+      { id: 'st3', emoji: '🔥', label: 'Огонь!', bg: 'from-rose-500 to-orange-500' },
+      { id: 'st4', emoji: '💎', label: 'Люкс', bg: 'from-cyan-400 to-blue-600' },
+      { id: 'st5', emoji: '🐱', label: 'Мяу', bg: 'from-pink-500 to-rose-400' },
+      { id: 'st6', emoji: '👑', label: 'Босс', bg: 'from-yellow-400 to-amber-600' },
+    ];
+
+    const DEFAULT_NFT_CATALOG = [
+      { id: 'nft_gold_circle', name: 'Золотой Круг', icon: '🟡', rarity: 'Легендарный', price: 100, gradient: 'from-amber-400 via-yellow-500 to-orange-500' },
+      { id: 'nft_dragon', name: 'Неоновый Дракон', icon: '🐉', rarity: 'Эпический', price: 75, gradient: 'from-emerald-400 to-cyan-600' },
+      { id: 'nft_crown', name: 'Кибер-Корона', icon: '👑', rarity: 'Мифический', price: 150, gradient: 'from-purple-500 via-fuchsia-500 to-pink-500' },
+      { id: 'nft_cat', name: 'Космо-Кот', icon: '👾', rarity: 'Редкий', price: 40, gradient: 'from-indigo-500 to-blue-600' },
+    ];
+
     const state = {
-      user: { name: '', color: AVATAR_COLORS[0] },
+      user: { name: '', handle: '', phone: '', color: AVATAR_COLORS[0], isAdmin: false, stars: 50, nfts: [], banned: false },
+      pendingPhone: '',
+      pendingSmsCode: '',
       activeRoom: 'general',
       rooms: [
         { id: 'general', name: 'Общий круг', desc: 'Главный канал для общения', unread: 0 },
         { id: 'ideas', name: 'Идеи и проекты', desc: 'Обсуждаем разработку и фичи', unread: 0 },
         { id: 'offtopic', name: 'Флудилка', desc: 'Разговоры на любые темы', unread: 0 },
       ],
+      profiles: {
+        '@alisa': { name: 'Алиса', handle: '@alisa', color: '#ec4899', stars: 120, isAdmin: false, banned: false, nfts: [{ ...DEFAULT_NFT_CATALOG[3], serial: '#004' }] },
+        '@maxim': { name: 'Максим', handle: '@maxim', color: '#10b981', stars: 85, isAdmin: false, banned: false, nfts: [] },
+      },
       onlineUsers: [],
       messagesByRoom: {
         general: [
-          { id: 'm1', author: 'Круг Бот', color: '#8b5cf6', text: 'Добро пожаловать в мессенджер «Круг»! Напишите сообщение, чтобы начать общение.', time: '12:00', reactions: { '👋': 1 } },
+          { id: 'm1', author: 'Круг Бот', handle: '@krug_bot', color: '#8b5cf6', text: 'Добро пожаловать в «Круг»! Отправляйте фото, видео, стикеры, NFT и общайтесь по @юзам.', time: '12:00', reactions: { '👋': 1 } },
         ],
-        ideas: [
-          { id: 'm2', author: 'Круг Бот', color: '#10b981', text: 'Здесь можно делиться идеями для развития проекта.', time: '12:01', reactions: {} },
-        ],
+        ideas: [],
         offtopic: [],
       },
+      nftCatalog: [...DEFAULT_NFT_CATALOG],
       replyTo: null,
+      pendingMedia: null,
+      pickerTab: 'emoji',
+      adminTab: 'users',
       searchQuery: '',
       isConnected: false,
       socket: null,
     };
 
-    // Безопасная работа с localStorage
+    function normalizePhone(raw) {
+      let digits = String(raw || '').replace(/\D/g, '');
+      if (digits.length === 11 && digits.startsWith('8')) digits = '7' + digits.slice(1);
+      return digits;
+    }
+
+    function normalizeHandle(raw) {
+      let h = String(raw || '').trim().toLowerCase().replace(/[^a-z0-9_@]/g, '');
+      if (!h) h = 'user' + Math.floor(100 + Math.random() * 900);
+      if (!h.startsWith('@')) h = '@' + h;
+      return h;
+    }
+
     function loadSavedState() {
       try {
-        const savedUser = localStorage.getItem('krug_user');
-        if (savedUser) state.user = JSON.parse(savedUser);
+        const savedUser = localStorage.getItem('krug_user_v2');
+        if (savedUser) state.user = { ...state.user, ...JSON.parse(savedUser) };
         const savedTheme = localStorage.getItem('krug_theme');
         if (savedTheme === 'light') document.documentElement.classList.remove('dark');
-        const savedMsgs = localStorage.getItem('krug_messages');
-        if (savedMsgs) {
-          const parsed = JSON.parse(savedMsgs);
-          state.messagesByRoom = { ...state.messagesByRoom, ...parsed };
-        }
+        const savedMsgs = localStorage.getItem('krug_messages_v2');
+        if (savedMsgs) state.messagesByRoom = { ...state.messagesByRoom, ...JSON.parse(savedMsgs) };
+        const savedProfiles = localStorage.getItem('krug_profiles_v2');
+        if (savedProfiles) state.profiles = { ...state.profiles, ...JSON.parse(savedProfiles) };
+        const savedCatalog = localStorage.getItem('krug_nft_catalog');
+        if (savedCatalog) state.nftCatalog = JSON.parse(savedCatalog);
       } catch (e) {}
     }
 
-    function saveUser() {
-      try { localStorage.setItem('krug_user', JSON.stringify(state.user)); } catch (e) {}
+    function saveAll() {
+      try {
+        localStorage.setItem('krug_user_v2', JSON.stringify(state.user));
+        localStorage.setItem('krug_messages_v2', JSON.stringify(state.messagesByRoom));
+        localStorage.setItem('krug_profiles_v2', JSON.stringify(state.profiles));
+        localStorage.setItem('krug_nft_catalog', JSON.stringify(state.nftCatalog));
+      } catch (e) {}
     }
 
-    function saveMessages() {
-      try { localStorage.setItem('krug_messages', JSON.stringify(state.messagesByRoom)); } catch (e) {}
-    }
-
-    // DOM-элементы
     const el = {
       sidebar: document.getElementById('sidebar'),
       mobileBackBtn: document.getElementById('mobile-back-btn'),
@@ -301,8 +497,12 @@
       onlineCount: document.getElementById('online-count'),
       myAvatar: document.getElementById('my-avatar'),
       myName: document.getElementById('my-name'),
+      myAdminBadge: document.getElementById('my-admin-badge'),
+      myUsernameLabel: document.getElementById('my-username-label'),
+      myStarsCount: document.getElementById('my-stars-count'),
       chatTitle: document.getElementById('chat-title'),
       chatSubtitle: document.getElementById('chat-subtitle'),
+      chatAvatar: document.getElementById('chat-avatar'),
       messagesContainer: document.getElementById('messages-container'),
       messageForm: document.getElementById('message-form'),
       messageInput: document.getElementById('message-input'),
@@ -314,14 +514,32 @@
       cancelReplyBtn: document.getElementById('cancel-reply-btn'),
       emojiBtn: document.getElementById('emoji-btn'),
       emojiPopover: document.getElementById('emoji-popover'),
+      pickerContent: document.getElementById('picker-content'),
+      mediaFileInput: document.getElementById('media-file-input'),
+      mediaPreviewBar: document.getElementById('media-preview-bar'),
+      mediaPreviewContent: document.getElementById('media-preview-content'),
+      cancelMediaBtn: document.getElementById('cancel-media-btn'),
       searchInput: document.getElementById('search-input'),
       themeToggle: document.getElementById('theme-toggle'),
       nameModal: document.getElementById('name-modal'),
+      authModalTitle: document.getElementById('auth-modal-title'),
+      authModalSubtitle: document.getElementById('auth-modal-subtitle'),
+      authStepPhone: document.getElementById('auth-step-phone'),
+      authStepCode: document.getElementById('auth-step-code'),
+      phoneInput: document.getElementById('phone-input'),
+      sendSmsBtn: document.getElementById('send-sms-btn'),
+      smsPhoneDisplay: document.getElementById('sms-phone-display'),
+      smsCodeInput: document.getElementById('sms-code-input'),
+      smsError: document.getElementById('sms-error'),
+      backToPhoneBtn: document.getElementById('back-to-phone-btn'),
+      verifySmsBtn: document.getElementById('verify-sms-btn'),
       nameForm: document.getElementById('name-form'),
       usernameInput: document.getElementById('username-input'),
+      handleInput: document.getElementById('handle-input'),
       colorPicker: document.getElementById('color-picker'),
       editNameBtn: document.getElementById('edit-name-btn'),
       profileBtn: document.getElementById('profile-btn'),
+      openMyCardBtn: document.getElementById('open-my-card-btn'),
       newRoomBtn: document.getElementById('new-room-btn'),
       roomModal: document.getElementById('room-modal'),
       roomForm: document.getElementById('room-form'),
@@ -329,11 +547,37 @@
       roomDescInput: document.getElementById('room-desc-input'),
       cancelRoomBtn: document.getElementById('cancel-room-btn'),
       clearChatBtn: document.getElementById('clear-chat-btn'),
+      smsToast: document.getElementById('sms-toast'),
+      smsToastText: document.getElementById('sms-toast-text'),
+      closeSmsToast: document.getElementById('close-sms-toast'),
+      appToast: document.getElementById('app-toast'),
+      bannedOverlay: document.getElementById('banned-overlay'),
+      bannedReason: document.getElementById('banned-reason'),
+      adminPanelBtn: document.getElementById('admin-panel-btn'),
+      adminModal: document.getElementById('admin-modal'),
+      closeAdminModal: document.getElementById('close-admin-modal'),
+      adminTabContent: document.getElementById('admin-tab-content'),
+      userProfileModal: document.getElementById('user-profile-modal'),
+      closeUpModal: document.getElementById('close-up-modal'),
+      upAvatar: document.getElementById('up-avatar'),
+      upName: document.getElementById('up-name'),
+      upBadge: document.getElementById('up-badge'),
+      upHandle: document.getElementById('up-handle'),
+      upStars: document.getElementById('up-stars'),
+      upNfts: document.getElementById('up-nfts'),
+      upActions: document.getElementById('up-actions'),
+      nftShopBtn: document.getElementById('nft-shop-btn'),
+      nftModal: document.getElementById('nft-modal'),
+      closeNftModal: document.getElementById('close-nft-modal'),
+      shopStars: document.getElementById('shop-stars'),
+      nftShopGrid: document.getElementById('nft-shop-grid'),
+      lightboxModal: document.getElementById('lightbox-modal'),
+      lightboxImg: document.getElementById('lightbox-img'),
+      closeLightbox: document.getElementById('close-lightbox'),
     };
 
-    // Экранирование HTML для безопасности (XSS-защита)
     function escapeHtml(str) {
-      return String(str)
+      return String(str || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
@@ -344,7 +588,20 @@
       return date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
     }
 
-    // Подключение к Socket.IO серверу (если доступен)
+    let toastTimer = null;
+    function showToast(text) {
+      el.appToast.textContent = text;
+      el.appToast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.appToast.classList.add('hidden'), 2600);
+    }
+
+    function showSmsNotification(phone, code) {
+      el.smsToastText.innerHTML = `Ваш код для входа в <b>Круг</b> (${escapeHtml(phone)}): <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold tracking-widest">${code}</span>`;
+      el.smsToast.classList.remove('hidden');
+    }
+
+    // Подключение к Socket.IO серверу
     function loadSocketIoAndConnect() {
       if (location.protocol !== 'http:' && location.protocol !== 'https:') {
         enableDemoMode();
@@ -359,11 +616,7 @@
 
     function enableDemoMode() {
       setStatus('Демо-режим', 'bg-indigo-400');
-      state.onlineUsers = [
-        { name: state.user.name || 'Вы', color: state.user.color },
-        { name: 'Алиса', color: '#ec4899' },
-        { name: 'Максим', color: '#10b981' },
-      ];
+      syncSelfProfile();
       renderUsers();
     }
 
@@ -376,8 +629,8 @@
           socket.on('connect', () => {
             state.isConnected = true;
             setStatus('Онлайн', 'bg-emerald-500');
-            if (state.user.name) {
-              socket.emit(SERVER_CONFIG.emitJoin, { user: state.user.name, color: state.user.color, room: state.activeRoom });
+            if (state.user.handle) {
+              broadcastProfileSync();
             }
           });
 
@@ -386,36 +639,92 @@
             setStatus('Переподключение...', 'bg-amber-400');
           });
 
-          // Поддержка как строки, так и объекта сообщения от server.js
           socket.on(SERVER_CONFIG.onMessage, (payload) => {
+            if (payload && payload.type === 'admin_action') {
+              handleAdminAction(payload);
+              return;
+            }
+            if (payload && payload.type === 'profile_sync' && payload.profile) {
+              const p = payload.profile;
+              state.profiles[p.handle] = { ...(state.profiles[p.handle] || {}), ...p };
+              saveAll();
+              renderUsers();
+              return;
+            }
             const msg = normalizeIncomingMessage(payload);
+            if (msg.handle) {
+              state.profiles[msg.handle] = {
+                ...(state.profiles[msg.handle] || {}),
+                name: msg.author,
+                handle: msg.handle,
+                color: msg.color,
+                isAdmin: msg.isAdmin,
+              };
+            }
             const roomId = msg.room || state.activeRoom;
             appendMessage(roomId, msg);
-          });
-
-          socket.on(SERVER_CONFIG.onHistory, (history) => {
-            if (Array.isArray(history)) {
-              state.messagesByRoom[state.activeRoom] = history.map(normalizeIncomingMessage);
-              renderMessages();
-            }
-          });
-
-          socket.on(SERVER_CONFIG.onUsers, (users) => {
-            if (Array.isArray(users)) {
-              state.onlineUsers = users;
-              renderUsers();
-            }
-          });
-
-          socket.on(SERVER_CONFIG.onTyping, (data) => {
-            const who = typeof data === 'string' ? data : data?.user;
-            if (who && who !== state.user.name) showTyping(who);
           });
           return;
         } catch (err) {}
       }
-
       enableDemoMode();
+    }
+
+    function broadcastProfileSync() {
+      if (state.socket && state.isConnected && state.user.handle) {
+        state.socket.emit(SERVER_CONFIG.emitMessage, {
+          type: 'profile_sync',
+          profile: {
+            name: state.user.name,
+            handle: state.user.handle,
+            color: state.user.color,
+            isAdmin: state.user.isAdmin,
+            stars: state.user.stars,
+            nfts: state.user.nfts,
+            banned: state.user.banned,
+          },
+        });
+      }
+    }
+
+    function handleAdminAction(action) {
+      const targetHandle = action.targetHandle;
+      if (!targetHandle) return;
+      if (!state.profiles[targetHandle]) {
+        state.profiles[targetHandle] = { name: targetHandle, handle: targetHandle, color: '#6366f1', stars: 0, nfts: [], banned: false };
+      }
+
+      if (action.action === 'ban') {
+        state.profiles[targetHandle].banned = true;
+        if (state.user.handle === targetHandle) {
+          state.user.banned = true;
+          checkBanState();
+        }
+      } else if (action.action === 'unban') {
+        state.profiles[targetHandle].banned = false;
+        if (state.user.handle === targetHandle) {
+          state.user.banned = false;
+          checkBanState();
+        }
+      } else if (action.action === 'stars') {
+        const amount = Number(action.amount) || 0;
+        state.profiles[targetHandle].stars = Math.max(0, (state.profiles[targetHandle].stars || 0) + amount);
+        if (state.user.handle === targetHandle) {
+          state.user.stars = state.profiles[targetHandle].stars;
+          renderProfile();
+          showToast(`Вам начислено ⭐ ${amount} звёзд!`);
+        }
+      } else if (action.action === 'give_nft' && action.nft) {
+        state.profiles[targetHandle].nfts = state.profiles[targetHandle].nfts || [];
+        state.profiles[targetHandle].nfts.push(action.nft);
+        if (state.user.handle === targetHandle) {
+          state.user.nfts.push(action.nft);
+          renderProfile();
+          showToast(`Вы получили NFT: ${action.nft.icon} ${action.nft.name}!`);
+        }
+      }
+      saveAll();
+      renderUsers();
     }
 
     function normalizeIncomingMessage(payload) {
@@ -423,6 +732,7 @@
         return {
           id: 'srv_' + Date.now() + Math.random(),
           author: 'Собеседник',
+          handle: '@user',
           color: '#6366f1',
           text: payload,
           time: formatTime(),
@@ -431,9 +741,14 @@
       }
       return {
         id: payload.id || 'srv_' + Date.now() + Math.random(),
-        author: payload.author || payload.user || payload.username || payload.name || 'Аноним',
+        author: payload.author || payload.user || 'Аноним',
+        handle: payload.handle || '@user',
         color: payload.color || '#6366f1',
-        text: payload.text || payload.message || payload.msg || '',
+        isAdmin: !!payload.isAdmin,
+        text: payload.text || '',
+        media: payload.media || null,
+        sticker: payload.sticker || null,
+        nft: payload.nft || null,
         time: payload.time || formatTime(),
         room: payload.room,
         replyTo: payload.replyTo || null,
@@ -446,23 +761,48 @@
       el.statusDot.className = `w-2 h-2 rounded-full ${dotClass}`;
     }
 
-    let typingTimeout = null;
-    function showTyping(name) {
-      el.typingText.textContent = `${name} печатает...`;
-      el.typingBar.classList.remove('opacity-0');
-      clearTimeout(typingTimeout);
-      typingTimeout = setTimeout(() => el.typingBar.classList.add('opacity-0'), 2200);
+    function checkBanState() {
+      if (state.user.banned && !state.user.isAdmin) {
+        el.bannedOverlay.classList.remove('hidden');
+        el.bannedOverlay.classList.add('flex');
+      } else {
+        el.bannedOverlay.classList.add('hidden');
+        el.bannedOverlay.classList.remove('flex');
+      }
     }
 
-    // Рендер профиля
+    function syncSelfProfile() {
+      if (!state.user.handle) return;
+      state.profiles[state.user.handle] = {
+        name: state.user.name,
+        handle: state.user.handle,
+        color: state.user.color,
+        isAdmin: state.user.isAdmin,
+        stars: state.user.stars,
+        nfts: state.user.nfts,
+        banned: state.user.banned,
+      };
+    }
+
     function renderProfile() {
       const name = state.user.name || 'Гость';
       el.myName.textContent = name;
       el.myAvatar.textContent = name.charAt(0).toUpperCase();
       el.myAvatar.style.backgroundColor = state.user.color;
+      el.myUsernameLabel.textContent = state.user.handle || '@guest';
+      el.myStarsCount.textContent = state.user.stars ?? 0;
+
+      if (state.user.isAdmin) {
+        el.myAdminBadge.classList.remove('hidden');
+        el.adminPanelBtn.classList.remove('hidden');
+      } else {
+        el.myAdminBadge.classList.add('hidden');
+        el.adminPanelBtn.classList.add('hidden');
+      }
+      syncSelfProfile();
+      checkBanState();
     }
 
-    // Рендер комнат
     function renderRooms() {
       const q = state.searchQuery.trim().toLowerCase();
       const filtered = state.rooms.filter(r => r.name.toLowerCase().includes(q));
@@ -477,7 +817,7 @@
             <div class="flex items-center gap-2.5 min-w-0">
               <span class="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm shrink-0 ${
                 active ? 'bg-white/20 text-white' : 'bg-indigo-500/10 text-indigo-500'
-              }">#</span>
+              }">${room.isDm ? '💬' : '#'}</span>
               <div class="min-w-0">
                 <div class="text-sm font-semibold truncate">${escapeHtml(room.name)}</div>
                 <div class="text-[11px] truncate ${active ? 'text-indigo-100' : 'text-slate-400'}">${escapeHtml(room.desc || 'Канал')}</div>
@@ -493,28 +833,40 @@
       });
     }
 
-    // Рендер пользователей онлайн
     function renderUsers() {
-      const list = state.onlineUsers.length ? state.onlineUsers : [{ name: state.user.name || 'Вы', color: state.user.color }];
+      const q = state.searchQuery.trim().toLowerCase();
+      const list = Object.values(state.profiles).filter(u => {
+        if (!q) return true;
+        return u.name.toLowerCase().includes(q) || u.handle.toLowerCase().includes(q);
+      });
       el.onlineCount.textContent = list.length;
-      el.usersList.innerHTML = list.map(u => {
-        const name = typeof u === 'string' ? u : u.name;
-        const color = typeof u === 'string' ? '#6366f1' : (u.color || '#6366f1');
-        return `
-          <div class="flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-sm text-slate-700 dark:text-slate-300">
+      el.usersList.innerHTML = list.map(u => `
+        <button type="button" data-handle="${escapeHtml(u.handle)}" class="user-profile-btn w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl text-left hover:bg-slate-200/70 dark:hover:bg-slate-800/70 transition">
+          <div class="flex items-center gap-2.5 min-w-0">
             <div class="relative shrink-0">
-              <div class="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-semibold" style="background:${color}">
-                ${escapeHtml(name.charAt(0).toUpperCase())}
+              <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold" style="background:${u.color || '#6366f1'}">
+                ${escapeHtml((u.name || '?').charAt(0).toUpperCase())}
               </div>
-              <span class="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900 absolute -bottom-0.5 -right-0.5"></span>
+              <span class="w-2 h-2 rounded-full ${u.banned ? 'bg-rose-500' : 'bg-emerald-500'} ring-2 ring-white dark:ring-slate-900 absolute -bottom-0.5 -right-0.5"></span>
             </div>
-            <span class="truncate text-xs font-medium">${escapeHtml(name)}</span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold truncate flex items-center gap-1">
+                <span>${escapeHtml(u.name)}</span>
+                ${u.isAdmin ? '<span title="Админ">👑</span>' : ''}
+                ${u.banned ? '<span class="text-[10px] text-rose-500">(бан)</span>' : ''}
+              </div>
+              <div class="text-[11px] text-indigo-400 truncate">${escapeHtml(u.handle)}</div>
+            </div>
           </div>
-        `;
-      }).join('');
+          <span class="text-[10px] text-amber-500 font-semibold shrink-0">⭐${u.stars || 0}</span>
+        </button>
+      `).join('');
+
+      el.usersList.querySelectorAll('.user-profile-btn').forEach(btn => {
+        btn.addEventListener('click', () => openUserProfile(btn.dataset.handle));
+      });
     }
 
-    // Переключение комнаты
     function selectRoom(roomId) {
       state.activeRoom = roomId;
       const room = state.rooms.find(r => r.id === roomId);
@@ -522,18 +874,33 @@
         room.unread = 0;
         el.chatTitle.textContent = room.name;
         el.chatSubtitle.textContent = room.desc || 'Канал для общения';
+        el.chatAvatar.textContent = room.isDm ? '💬' : '#';
       }
       if (!state.messagesByRoom[roomId]) state.messagesByRoom[roomId] = [];
-      if (state.socket && state.isConnected) {
-        state.socket.emit(SERVER_CONFIG.emitJoin, { user: state.user.name, room: roomId });
-      }
-      // На мобильных скрываем сайдбар при выборе чата
       el.sidebar.classList.add('-translate-x-full', 'md:translate-x-0');
       renderRooms();
       renderMessages();
     }
 
-    // Рендер сообщений
+    function openDmWith(handle) {
+      const target = state.profiles[handle];
+      if (!target) return;
+      const pair = [state.user.handle, handle].sort().join('_');
+      const dmId = 'dm_' + pair;
+      if (!state.rooms.some(r => r.id === dmId)) {
+        state.rooms.push({
+          id: dmId,
+          name: `${target.name} (${target.handle})`,
+          desc: `Личные сообщения с ${target.handle}`,
+          isDm: true,
+          unread: 0,
+        });
+      }
+      el.userProfileModal.classList.add('hidden');
+      el.userProfileModal.classList.remove('flex');
+      selectRoom(dmId);
+    }
+
     function renderMessages() {
       const msgs = state.messagesByRoom[state.activeRoom] || [];
       if (msgs.length === 0) {
@@ -541,14 +908,14 @@
           <div class="h-full flex flex-col items-center justify-center text-center text-slate-400 px-4">
             <div class="w-14 h-14 rounded-2xl bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-2xl mb-3">💬</div>
             <p class="text-sm font-medium text-slate-600 dark:text-slate-300">Пока нет сообщений</p>
-            <p class="text-xs mt-1">Напишите первым, чтобы начать диалог!</p>
+            <p class="text-xs mt-1">Отправьте текст, фото, видео, стикер или NFT!</p>
           </div>
         `;
         return;
       }
 
       el.messagesContainer.innerHTML = msgs.map(msg => {
-        const isMine = msg.author === state.user.name;
+        const isMine = msg.handle ? msg.handle === state.user.handle : msg.author === state.user.name;
         const reactionsHtml = Object.entries(msg.reactions || {})
           .filter(([, count]) => count > 0)
           .map(([emoji, count]) => `
@@ -562,35 +929,72 @@
             isMine ? 'bg-indigo-700/50 border-indigo-200 text-indigo-100' : 'bg-slate-100 dark:bg-slate-700/60 border-indigo-500 text-slate-600 dark:text-slate-300'
           }">
             <div class="font-semibold">${escapeHtml(msg.replyTo.author)}</div>
-            <div class="truncate opacity-85">${escapeHtml(msg.replyTo.text)}</div>
+            <div class="truncate opacity-85">${escapeHtml(msg.replyTo.text || 'Медиа / Стикер')}</div>
           </div>
         ` : '';
+
+        let bodyHtml = '';
+        if (msg.sticker) {
+          bodyHtml = `
+            <div class="p-3 rounded-2xl bg-gradient-to-br ${msg.sticker.bg} text-white text-center shadow-lg sticker-float">
+              <div class="text-5xl leading-none">${msg.sticker.emoji}</div>
+              <div class="text-xs font-bold mt-1.5">${escapeHtml(msg.sticker.label)}</div>
+            </div>
+          `;
+        } else if (msg.nft) {
+          bodyHtml = `
+            <div class="p-3.5 rounded-2xl bg-gradient-to-br ${msg.nft.gradient || 'from-amber-400 to-orange-500'} text-white shadow-lg min-w-[190px]">
+              <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider opacity-90">
+                <span>NFT Подарок</span>
+                <span>${escapeHtml(msg.nft.serial || '#001')}</span>
+              </div>
+              <div class="text-4xl my-2 text-center">${msg.nft.icon}</div>
+              <div class="text-sm font-bold text-center">${escapeHtml(msg.nft.name)}</div>
+              <div class="text-[11px] text-center opacity-90">${escapeHtml(msg.nft.rarity || 'Уникальный')}</div>
+            </div>
+          `;
+        } else {
+          const mediaHtml = msg.media
+            ? msg.media.kind === 'video'
+              ? `<video controls class="rounded-xl max-h-64 w-full mb-1.5 bg-black" src="${msg.media.dataUrl}"></video>`
+              : `<img src="${msg.media.dataUrl}" alt="Фото" class="zoomable-img rounded-xl max-h-64 w-auto object-cover mb-1.5 cursor-pointer hover:opacity-95 transition" />`
+            : '';
+          bodyHtml = `
+            <div class="relative px-3.5 py-2.5 rounded-2xl text-sm shadow-sm break-words ${
+              isMine
+                ? 'bg-indigo-600 text-white rounded-br-sm'
+                : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200/80 dark:border-slate-700/80 rounded-bl-sm'
+            }">
+              ${replyHtml}
+              ${mediaHtml}
+              ${msg.text ? `<div class="whitespace-pre-wrap leading-relaxed">${escapeHtml(msg.text)}</div>` : ''}
+              <div class="flex items-center justify-end gap-2 mt-1">
+                <span class="text-[10px] ${isMine ? 'text-indigo-200' : 'text-slate-400'}">${escapeHtml(msg.time)}</span>
+              </div>
+              <div class="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-3 ${isMine ? 'left-0 -translate-x-full pr-1.5' : 'right-0 translate-x-full pl-1.5'} flex items-center gap-1">
+                <button type="button" data-reply-id="${msg.id}" title="Ответить" class="reply-btn p-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-indigo-500 shadow-sm text-xs">↩</button>
+                <button type="button" data-like-id="${msg.id}" title="Лайк" class="like-btn p-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-rose-500 shadow-sm text-xs">❤️</button>
+              </div>
+            </div>
+          `;
+        }
 
         return `
           <div class="group flex items-end gap-2.5 msg-animate ${isMine ? 'justify-end' : 'justify-start'}">
             ${!isMine ? `
-              <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0 mb-1" style="background:${msg.color || '#6366f1'}">
+              <button type="button" data-handle="${escapeHtml(msg.handle || '')}" class="msg-author-btn w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0 mb-1" style="background:${msg.color || '#6366f1'}">
                 ${escapeHtml(msg.author.charAt(0).toUpperCase())}
-              </div>
+              </button>
             ` : ''}
             <div class="max-w-[82%] sm:max-w-[70%] flex flex-col ${isMine ? 'items-end' : 'items-start'}">
-              ${!isMine ? `<span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 ml-1 mb-0.5">${escapeHtml(msg.author)}</span>` : ''}
-              <div class="relative px-3.5 py-2.5 rounded-2xl text-sm shadow-sm break-words ${
-                isMine
-                  ? 'bg-indigo-600 text-white rounded-br-sm'
-                  : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200/80 dark:border-slate-700/80 rounded-bl-sm'
-              }">
-                ${replyHtml}
-                <div class="whitespace-pre-wrap leading-relaxed">${escapeHtml(msg.text)}</div>
-                <div class="flex items-center justify-end gap-2 mt-1">
-                  <span class="text-[10px] ${isMine ? 'text-indigo-200' : 'text-slate-400'}">${escapeHtml(msg.time)}</span>
-                </div>
-                <!-- Быстрые действия при наведении -->
-                <div class="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-3 ${isMine ? 'left-0 -translate-x-full pr-1.5' : 'right-0 translate-x-full pl-1.5'} flex items-center gap-1">
-                  <button type="button" data-reply-id="${msg.id}" title="Ответить" class="reply-btn p-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-indigo-500 shadow-sm text-xs">↩</button>
-                  <button type="button" data-like-id="${msg.id}" title="Лайк" class="like-btn p-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-rose-500 shadow-sm text-xs">❤️</button>
-                </div>
-              </div>
+              ${!isMine ? `
+                <button type="button" data-handle="${escapeHtml(msg.handle || '')}" class="msg-author-btn text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-indigo-400 ml-1 mb-0.5 flex items-center gap-1">
+                  <span>${escapeHtml(msg.author)}</span>
+                  <span class="text-indigo-400">${escapeHtml(msg.handle || '')}</span>
+                  ${msg.isAdmin ? '<span>👑</span>' : ''}
+                </button>
+              ` : ''}
+              ${bodyHtml}
               ${reactionsHtml ? `<div class="flex flex-wrap gap-1 mt-1">${reactionsHtml}</div>` : ''}
             </div>
           </div>
@@ -599,23 +1003,26 @@
 
       el.messagesContainer.scrollTop = el.messagesContainer.scrollHeight;
 
-      // Навешиваем обработчики на кнопки ответа и реакций
-      el.messagesContainer.querySelectorAll('.reply-btn').forEach(btn => {
-        btn.addEventListener('click', () => startReply(btn.dataset.replyId));
+      el.messagesContainer.querySelectorAll('.reply-btn').forEach(btn => btn.addEventListener('click', () => startReply(btn.dataset.replyId)));
+      el.messagesContainer.querySelectorAll('.like-btn').forEach(btn => btn.addEventListener('click', () => toggleReaction(btn.dataset.likeId, '❤️')));
+      el.messagesContainer.querySelectorAll('.react-chip').forEach(btn => btn.addEventListener('click', () => toggleReaction(btn.dataset.msgId, btn.dataset.emoji)));
+      el.messagesContainer.querySelectorAll('.msg-author-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (btn.dataset.handle) openUserProfile(btn.dataset.handle);
+        });
       });
-      el.messagesContainer.querySelectorAll('.like-btn').forEach(btn => {
-        btn.addEventListener('click', () => toggleReaction(btn.dataset.likeId, '❤️'));
-      });
-      el.messagesContainer.querySelectorAll('.react-chip').forEach(btn => {
-        btn.addEventListener('click', () => toggleReaction(btn.dataset.msgId, btn.dataset.emoji));
+      el.messagesContainer.querySelectorAll('.zoomable-img').forEach(img => {
+        img.addEventListener('click', () => {
+          el.lightboxImg.src = img.src;
+          el.lightboxModal.classList.remove('hidden');
+          el.lightboxModal.classList.add('flex');
+        });
       });
     }
 
     function appendMessage(roomId, msg) {
       if (!state.messagesByRoom[roomId]) state.messagesByRoom[roomId] = [];
-      // Защита от дубля собственного сообщения, так как server.js делает io.emit всем включая отправителя
       if (state.messagesByRoom[roomId].some(m => m.id === msg.id)) return;
-
       state.messagesByRoom[roomId].push(msg);
       if (roomId !== state.activeRoom) {
         const r = state.rooms.find(x => x.id === roomId);
@@ -624,15 +1031,15 @@
       } else {
         renderMessages();
       }
-      saveMessages();
+      saveAll();
     }
 
     function startReply(msgId) {
       const msg = (state.messagesByRoom[state.activeRoom] || []).find(m => m.id === msgId);
       if (!msg) return;
-      state.replyTo = { id: msg.id, author: msg.author, text: msg.text };
+      state.replyTo = { id: msg.id, author: msg.author, text: msg.text || (msg.sticker ? msg.sticker.label : msg.nft ? msg.nft.name : 'Медиа') };
       el.replyAuthor.textContent = `Ответ для ${msg.author}`;
-      el.replyPreview.textContent = msg.text;
+      el.replyPreview.textContent = state.replyTo.text;
       el.replyBanner.classList.remove('hidden');
       el.messageInput.focus();
     }
@@ -642,119 +1049,431 @@
       el.replyBanner.classList.add('hidden');
     }
 
+    function clearPendingMedia() {
+      state.pendingMedia = null;
+      el.mediaFileInput.value = '';
+      el.mediaPreviewBar.classList.add('hidden');
+    }
+
     function toggleReaction(msgId, emoji) {
       const msg = (state.messagesByRoom[state.activeRoom] || []).find(m => m.id === msgId);
       if (!msg) return;
       msg.reactions = msg.reactions || {};
       msg.reactions[emoji] = (msg.reactions[emoji] || 0) + 1;
-      saveMessages();
+      saveAll();
       renderMessages();
     }
 
-    // Отправка сообщения
-    function sendMessage() {
-      const text = el.messageInput.value.trim();
-      if (!text) return;
+    function dispatchMessage(extra = {}) {
+      if (state.user.banned && !state.user.isAdmin) {
+        showToast('Вы заблокированы и не можете отправлять сообщения');
+        return;
+      }
+      const text = extra.text !== undefined ? extra.text : el.messageInput.value.trim();
+      if (!text && !state.pendingMedia && !extra.sticker && !extra.nft) return;
 
       const msg = {
         id: 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         author: state.user.name || 'Гость',
+        handle: state.user.handle || '@guest',
         color: state.user.color,
+        isAdmin: state.user.isAdmin,
         text,
+        media: extra.sticker || extra.nft ? null : state.pendingMedia,
+        sticker: extra.sticker || null,
+        nft: extra.nft || null,
         time: formatTime(),
         room: state.activeRoom,
         replyTo: state.replyTo,
         reactions: {},
       };
 
-      // Сразу показываем в интерфейсе (или ждём сервер, но с защитой от дублей по id)
       appendMessage(state.activeRoom, msg);
-
       if (state.socket && state.isConnected) {
         state.socket.emit(SERVER_CONFIG.emitMessage, msg);
-      } else {
-        // Демо-ответ от собеседника
-        const room = state.activeRoom;
-        setTimeout(() => showTyping('Алиса'), 400);
-        setTimeout(() => {
-          appendMessage(room, {
-            id: 'bot_' + Date.now(),
-            author: 'Алиса',
-            color: '#ec4899',
-            text: `Принято: «${text.slice(0, 60)}${text.length > 60 ? '...' : ''}» 👍`,
-            time: formatTime(),
-            room,
-            reactions: {},
-          });
-        }, 1400);
       }
 
-      el.messageInput.value = '';
-      el.messageInput.style.height = 'auto';
-      clearReply();
+      if (extra.text === undefined) {
+        el.messageInput.value = '';
+        el.messageInput.style.height = 'auto';
+        clearReply();
+        clearPendingMedia();
+      }
     }
 
-    // Инициализация модалки профиля и пикера цветов
-    function openNameModal() {
-      el.usernameInput.value = state.user.name || '';
+    // Сжатие изображений до 900px, чтобы быстро летало по сети
+    function handleMediaFile(file) {
+      if (!file) return;
+      if (file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 900;
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+            setPendingMedia({ kind: 'image', name: file.name, dataUrl });
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      } else if (file.type.startsWith('video/')) {
+        if (file.size > 4 * 1024 * 1024) {
+          showToast('Видео должно быть меньше 4 МБ');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => setPendingMedia({ kind: 'video', name: file.name, dataUrl: e.target.result });
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function setPendingMedia(media) {
+      state.pendingMedia = media;
+      el.mediaPreviewContent.innerHTML = media.kind === 'image'
+        ? `<img src="${media.dataUrl}" class="w-12 h-12 rounded-lg object-cover" /><span class="text-xs truncate">${escapeHtml(media.name)}</span>`
+        : `<div class="w-12 h-12 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center text-xl">🎬</div><span class="text-xs truncate">${escapeHtml(media.name)}</span>`;
+      el.mediaPreviewBar.classList.remove('hidden');
+    }
+
+    // Пикер Эмодзи / Стикеры / NFT
+    function renderPickerContent() {
+      document.querySelectorAll('.picker-tab').forEach(btn => {
+        const active = btn.dataset.tab === state.pickerTab;
+        btn.className = `picker-tab flex-1 py-2.5 ${active ? 'text-indigo-500 border-b-2 border-indigo-500' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'}`;
+      });
+
+      if (state.pickerTab === 'emoji') {
+        el.pickerContent.innerHTML = `<div class="flex flex-wrap gap-1">${EMOJIS.map(e =>
+          `<button type="button" class="emoji-item w-9 h-9 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-lg flex items-center justify-center transition">${e}</button>`
+        ).join('')}</div>`;
+        el.pickerContent.querySelectorAll('.emoji-item').forEach(btn => {
+          btn.addEventListener('click', () => {
+            el.messageInput.value += btn.textContent;
+            el.emojiPopover.classList.add('hidden');
+            el.messageInput.focus();
+          });
+        });
+      } else if (state.pickerTab === 'stickers') {
+        el.pickerContent.innerHTML = `<div class="grid grid-cols-3 gap-2">${STICKERS.map(st => `
+          <button type="button" data-st="${st.id}" class="sticker-send p-2 rounded-xl bg-gradient-to-br ${st.bg} text-white text-center hover:scale-105 transition">
+            <div class="text-2xl">${st.emoji}</div>
+            <div class="text-[10px] font-bold mt-0.5">${escapeHtml(st.label)}</div>
+          </button>
+        `).join('')}</div>`;
+        el.pickerContent.querySelectorAll('.sticker-send').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const st = STICKERS.find(s => s.id === btn.dataset.st);
+            if (st) dispatchMessage({ text: '', sticker: st });
+            el.emojiPopover.classList.add('hidden');
+          });
+        });
+      } else if (state.pickerTab === 'nfts') {
+        const myNfts = state.user.nfts || [];
+        if (!myNfts.length) {
+          el.pickerContent.innerHTML = `<div class="text-center py-4 text-xs text-slate-400">У вас пока нет NFT. Купите их в магазине 💎 NFT!</div>`;
+        } else {
+          el.pickerContent.innerHTML = `<div class="grid grid-cols-2 gap-2">${myNfts.map((nft, idx) => `
+            <button type="button" data-idx="${idx}" class="nft-send p-2 rounded-xl bg-gradient-to-br ${nft.gradient || 'from-amber-400 to-orange-500'} text-white text-center hover:scale-105 transition">
+              <div class="text-2xl">${nft.icon}</div>
+              <div class="text-[11px] font-bold truncate">${escapeHtml(nft.name)}</div>
+              <div class="text-[9px] opacity-85">${escapeHtml(nft.serial || '#001')}</div>
+            </button>
+          `).join('')}</div>`;
+          el.pickerContent.querySelectorAll('.nft-send').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const nft = myNfts[Number(btn.dataset.idx)];
+              if (nft) dispatchMessage({ text: '', nft });
+              el.emojiPopover.classList.add('hidden');
+            });
+          });
+        }
+      }
+    }
+
+    // Регистрация по телефону
+    function openAuthModal(startAtProfile = false) {
+      el.nameModal.classList.remove('hidden');
+      el.nameModal.classList.add('flex');
+      el.authStepPhone.classList.add('hidden');
+      el.authStepCode.classList.add('hidden');
+      el.nameForm.classList.add('hidden');
+      el.smsError.classList.add('hidden');
+
+      if (startAtProfile && state.user.name) {
+        el.authModalTitle.textContent = 'Настройки профиля';
+        el.authModalSubtitle.textContent = `Телефон: +${state.user.phone || 'не указан'}`;
+        el.usernameInput.value = state.user.name;
+        el.handleInput.value = state.user.handle;
+        renderColorPicker();
+        el.nameForm.classList.remove('hidden');
+      } else {
+        el.authModalTitle.textContent = 'Вход в Круг';
+        el.authModalSubtitle.textContent = 'Введите номер телефона для получения кода';
+        el.phoneInput.value = state.user.phone ? '+' + state.user.phone : '';
+        el.authStepPhone.classList.remove('hidden');
+        el.phoneInput.focus();
+      }
+    }
+
+    function renderColorPicker() {
       el.colorPicker.innerHTML = AVATAR_COLORS.map(c => `
         <button type="button" data-color="${c}" class="color-opt w-7 h-7 rounded-full transition transform hover:scale-110 ${
           state.user.color === c ? 'ring-2 ring-offset-2 ring-indigo-500 dark:ring-offset-slate-900 scale-110' : ''
         }" style="background:${c}"></button>
       `).join('');
-
       el.colorPicker.querySelectorAll('.color-opt').forEach(btn => {
         btn.addEventListener('click', () => {
           state.user.color = btn.dataset.color;
-          openNameModal();
+          renderColorPicker();
         });
       });
-
-      el.nameModal.classList.remove('hidden');
-      el.nameModal.classList.add('flex');
-      el.usernameInput.focus();
     }
 
-    // Инициализация эмодзи-панели
-    function initEmojiPicker() {
-      el.emojiPopover.innerHTML = EMOJIS.map(e => `
-        <button type="button" class="emoji-item w-9 h-9 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-lg flex items-center justify-center transition">${e}</button>
+    // Просмотр профиля пользователя
+    function openUserProfile(handle) {
+      const p = state.profiles[handle];
+      if (!p) return;
+      el.upAvatar.textContent = (p.name || '?').charAt(0).toUpperCase();
+      el.upAvatar.style.backgroundColor = p.color || '#6366f1';
+      el.upName.textContent = p.name;
+      el.upHandle.textContent = p.handle;
+      el.upStars.textContent = p.stars || 0;
+      el.upBadge.classList.toggle('hidden', !p.isAdmin);
+
+      const nfts = p.nfts || [];
+      el.upNfts.innerHTML = nfts.length
+        ? nfts.map(n => `
+            <div class="p-2 rounded-xl bg-gradient-to-br ${n.gradient || 'from-amber-400 to-orange-500'} text-white text-center">
+              <div class="text-xl">${n.icon}</div>
+              <div class="text-[10px] font-bold truncate">${escapeHtml(n.name)}</div>
+              <div class="text-[9px] opacity-85">${escapeHtml(n.serial || '#001')}</div>
+            </div>
+          `).join('')
+        : `<div class="col-span-3 text-xs text-slate-400 py-3 text-center">Коллекция NFT пуста</div>`;
+
+      const buttons = [];
+      if (handle !== state.user.handle) {
+        buttons.push(`<button id="up-dm-btn" type="button" class="flex-1 py-2 px-3 rounded-xl bg-indigo-600 text-white text-xs font-semibold">💬 Написать в ЛС</button>`);
+      }
+      if (state.user.isAdmin && handle !== state.user.handle) {
+        buttons.push(`<button id="up-ban-btn" type="button" class="py-2 px-3 rounded-xl ${p.banned ? 'bg-emerald-600' : 'bg-rose-600'} text-white text-xs font-semibold">${p.banned ? 'Разбанить' : 'Забанить'}</button>`);
+        buttons.push(`<button id="up-star-btn" type="button" class="py-2 px-3 rounded-xl bg-amber-500 text-white text-xs font-semibold">+50 ⭐</button>`);
+      }
+      el.upActions.innerHTML = buttons.join('');
+
+      const dmBtn = document.getElementById('up-dm-btn');
+      if (dmBtn) dmBtn.addEventListener('click', () => openDmWith(handle));
+
+      const banBtn = document.getElementById('up-ban-btn');
+      if (banBtn) {
+        banBtn.addEventListener('click', () => {
+          sendAdminAction({ action: p.banned ? 'unban' : 'ban', targetHandle: handle });
+          openUserProfile(handle);
+        });
+      }
+
+      const starBtn = document.getElementById('up-star-btn');
+      if (starBtn) {
+        starBtn.addEventListener('click', () => {
+          sendAdminAction({ action: 'stars', targetHandle: handle, amount: 50 });
+          openUserProfile(handle);
+        });
+      }
+
+      el.userProfileModal.classList.remove('hidden');
+      el.userProfileModal.classList.add('flex');
+    }
+
+    // Магазин NFT
+    function openNftShop() {
+      el.shopStars.textContent = state.user.stars || 0;
+      el.nftShopGrid.innerHTML = state.nftCatalog.map(nft => `
+        <div class="p-3 rounded-2xl bg-gradient-to-br ${nft.gradient || 'from-indigo-500 to-purple-600'} text-white flex flex-col justify-between gap-2 shadow-md">
+          <div>
+            <div class="text-[10px] font-bold uppercase opacity-85">${escapeHtml(nft.rarity)}</div>
+            <div class="text-3xl my-1.5 text-center">${nft.icon}</div>
+            <div class="text-xs font-bold text-center">${escapeHtml(nft.name)}</div>
+          </div>
+          <button type="button" data-buy-nft="${nft.id}" class="buy-nft-btn w-full py-1.5 rounded-xl bg-black/25 hover:bg-black/40 text-xs font-bold transition">
+            Купить за ⭐ ${nft.price}
+          </button>
+        </div>
       `).join('');
 
-      el.emojiPopover.querySelectorAll('.emoji-item').forEach(btn => {
+      el.nftShopGrid.querySelectorAll('.buy-nft-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-          el.messageInput.value += btn.textContent;
-          el.emojiPopover.classList.add('hidden');
-          el.messageInput.focus();
+          const nft = state.nftCatalog.find(n => n.id === btn.dataset.buyNft);
+          if (!nft) return;
+          if ((state.user.stars || 0) < nft.price) {
+            showToast('Недостаточно звёзд ⭐');
+            return;
+          }
+          state.user.stars -= nft.price;
+          const owned = { ...nft, serial: '#' + String(Math.floor(10 + Math.random() * 989)).padStart(3, '0') };
+          state.user.nfts.push(owned);
+          renderProfile();
+          saveAll();
+          broadcastProfileSync();
+          openNftShop();
+          showToast(`Куплен NFT ${nft.icon} ${nft.name}!`);
         });
       });
+
+      el.nftModal.classList.remove('hidden');
+      el.nftModal.classList.add('flex');
     }
 
-    // Привязка всех событий UI
+    // Админ-панель
+    function sendAdminAction(payload) {
+      const full = { type: 'admin_action', ...payload };
+      handleAdminAction(full);
+      if (state.socket && state.isConnected) {
+        state.socket.emit(SERVER_CONFIG.emitMessage, full);
+      }
+    }
+
+    function openAdminModal() {
+      if (!state.user.isAdmin) return;
+      renderAdminTab();
+      el.adminModal.classList.remove('hidden');
+      el.adminModal.classList.add('flex');
+    }
+
+    function renderAdminTab() {
+      document.querySelectorAll('.admin-tab').forEach(btn => {
+        const active = btn.dataset.atab === state.adminTab;
+        btn.className = `admin-tab flex-1 py-2 rounded-lg ${active ? 'bg-indigo-600 text-white' : 'text-slate-500'}`;
+      });
+
+      const allUsers = Object.values(state.profiles);
+
+      if (state.adminTab === 'users') {
+        el.adminTabContent.innerHTML = allUsers.map(u => `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <div class="min-w-0">
+              <div class="text-xs font-bold truncate">${escapeHtml(u.name)} <span class="text-indigo-400">${escapeHtml(u.handle)}</span></div>
+              <div class="text-[11px] text-slate-400">⭐ ${u.stars || 0} • NFT: ${(u.nfts || []).length} • ${u.banned ? '🚫 Забанен' : '✅ Активен'}</div>
+            </div>
+            ${u.handle !== state.user.handle ? `
+              <button type="button" data-ban-handle="${escapeHtml(u.handle)}" class="adm-ban-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white ${u.banned ? 'bg-emerald-600' : 'bg-rose-600'}">
+                ${u.banned ? 'Разбанить' : 'Забанить'}
+              </button>
+            ` : '<span class="text-[10px] text-amber-400 font-bold">Вы (Админ)</span>'}
+          </div>
+        `).join('');
+
+        el.adminTabContent.querySelectorAll('.adm-ban-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const h = btn.dataset.banHandle;
+            const target = state.profiles[h];
+            sendAdminAction({ action: target?.banned ? 'unban' : 'ban', targetHandle: h });
+            renderAdminTab();
+          });
+        });
+      } else if (state.adminTab === 'stars') {
+        el.adminTabContent.innerHTML = `
+          <form id="adm-stars-form" class="space-y-3 p-3 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <div>
+              <label class="block text-xs font-medium text-slate-400 mb-1">Пользователь</label>
+              <select id="adm-star-user" class="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-700">
+                ${allUsers.map(u => `<option value="${escapeHtml(u.handle)}">${escapeHtml(u.name)} (${escapeHtml(u.handle)}) — ⭐${u.stars || 0}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-400 mb-1">Сколько звёзд выдать (или - для списания)</label>
+              <input id="adm-star-amount" type="number" value="100" class="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-700" />
+            </div>
+            <button type="submit" class="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-white text-xs font-bold">Выдать звёзды ⭐</button>
+          </form>
+        `;
+        document.getElementById('adm-stars-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const h = document.getElementById('adm-star-user').value;
+          const amount = Number(document.getElementById('adm-star-amount').value);
+          sendAdminAction({ action: 'stars', targetHandle: h, amount });
+          showToast(`Выдано ⭐ ${amount} для ${h}`);
+          renderAdminTab();
+        });
+      } else if (state.adminTab === 'nft') {
+        el.adminTabContent.innerHTML = `
+          <form id="adm-nft-form" class="space-y-2.5 p-3 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <div class="text-xs font-bold text-amber-400">Создать и выдать админ-NFT</div>
+            <input id="adm-nft-name" type="text" required placeholder="Название (напр. Алмазный Сервер)" class="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-700" />
+            <div class="flex gap-2">
+              <input id="adm-nft-icon" type="text" maxlength="4" value="💎" placeholder="Иконка" class="w-20 text-center px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-700" />
+              <input id="adm-nft-rarity" type="text" value="Админский" placeholder="Редкость" class="flex-1 px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-700" />
+            </div>
+            <select id="adm-nft-user" class="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-700">
+              ${allUsers.map(u => `<option value="${escapeHtml(u.handle)}">${escapeHtml(u.name)} (${escapeHtml(u.handle)})</option>`).join('')}
+            </select>
+            <button type="submit" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">Создать и выдать NFT</button>
+          </form>
+        `;
+        document.getElementById('adm-nft-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = document.getElementById('adm-nft-name').value.trim();
+          const icon = document.getElementById('adm-nft-icon').value.trim() || '💎';
+          const rarity = document.getElementById('adm-nft-rarity').value.trim() || 'Уникальный';
+          const targetHandle = document.getElementById('adm-nft-user').value;
+          const nft = {
+            id: 'adm_nft_' + Date.now(),
+            name,
+            icon,
+            rarity,
+            serial: '#001',
+            price: 500,
+            gradient: 'from-amber-400 via-rose-500 to-purple-600',
+          };
+          state.nftCatalog.unshift(nft);
+          sendAdminAction({ action: 'give_nft', targetHandle, nft });
+          showToast(`NFT «${name}» выдан ${targetHandle}!`);
+        });
+      }
+    }
+
     function bindEvents() {
       el.messageForm.addEventListener('submit', (e) => {
         e.preventDefault();
-        sendMessage();
+        dispatchMessage();
       });
 
       el.messageInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
-          sendMessage();
+          dispatchMessage();
         }
       });
 
       el.messageInput.addEventListener('input', () => {
         el.messageInput.style.height = 'auto';
         el.messageInput.style.height = Math.min(el.messageInput.scrollHeight, 128) + 'px';
-        if (state.socket && state.isConnected) {
-          state.socket.emit(SERVER_CONFIG.emitTyping, { user: state.user.name, room: state.activeRoom });
-        }
       });
+
+      el.mediaFileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) handleMediaFile(e.target.files[0]);
+      });
+      el.cancelMediaBtn.addEventListener('click', clearPendingMedia);
 
       el.emojiBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         el.emojiPopover.classList.toggle('hidden');
+        renderPickerContent();
+      });
+
+      document.querySelectorAll('.picker-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.pickerTab = btn.dataset.tab;
+          renderPickerContent();
+        });
       });
 
       document.addEventListener('click', (e) => {
@@ -767,6 +1486,7 @@
       el.searchInput.addEventListener('input', (e) => {
         state.searchQuery = e.target.value;
         renderRooms();
+        renderUsers();
       });
 
       el.themeToggle.addEventListener('click', () => {
@@ -774,28 +1494,73 @@
         try { localStorage.setItem('krug_theme', isDark ? 'dark' : 'light'); } catch (e) {}
       });
 
-      el.mobileBackBtn.addEventListener('click', () => {
-        el.sidebar.classList.remove('-translate-x-full');
+      el.mobileBackBtn.addEventListener('click', () => el.sidebar.classList.remove('-translate-x-full'));
+      el.editNameBtn.addEventListener('click', () => openAuthModal(true));
+      el.profileBtn.addEventListener('click', () => openAuthModal(true));
+      el.openMyCardBtn.addEventListener('click', () => openUserProfile(state.user.handle));
+      el.closeSmsToast.addEventListener('click', () => el.smsToast.classList.add('hidden'));
+
+      // Шаги регистрации по телефону
+      el.sendSmsBtn.addEventListener('click', () => {
+        const norm = normalizePhone(el.phoneInput.value);
+        if (norm.length < 10) {
+          showToast('Введите корректный номер телефона');
+          return;
+        }
+        state.pendingPhone = norm;
+        state.pendingSmsCode = String(Math.floor(1000 + Math.random() * 9000));
+        el.smsPhoneDisplay.textContent = '+' + norm;
+        el.smsCodeInput.value = '';
+        el.smsError.classList.add('hidden');
+        el.authStepPhone.classList.add('hidden');
+        el.authStepCode.classList.remove('hidden');
+        el.authModalSubtitle.textContent = 'Введите 4-значный код из SMS';
+        showSmsNotification('+' + norm, state.pendingSmsCode);
+        el.smsCodeInput.focus();
       });
 
-      el.editNameBtn.addEventListener('click', openNameModal);
-      el.profileBtn.addEventListener('click', openNameModal);
+      el.backToPhoneBtn.addEventListener('click', () => {
+        el.authStepCode.classList.add('hidden');
+        el.authStepPhone.classList.remove('hidden');
+      });
+
+      el.verifySmsBtn.addEventListener('click', () => {
+        if (el.smsCodeInput.value.trim() !== state.pendingSmsCode) {
+          el.smsError.classList.remove('hidden');
+          return;
+        }
+        el.smsToast.classList.add('hidden');
+        el.authStepCode.classList.add('hidden');
+        el.nameForm.classList.remove('hidden');
+        el.authModalTitle.textContent = 'Ваш профиль';
+        el.authModalSubtitle.textContent = state.pendingPhone === ADMIN_PHONE
+          ? '👑 Номер администратора подтверждён!'
+          : 'Придумайте имя и @юзернейм';
+        el.usernameInput.value = state.user.name || '';
+        el.handleInput.value = state.user.handle || '';
+        renderColorPicker();
+        el.usernameInput.focus();
+      });
 
       el.nameForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const name = el.usernameInput.value.trim();
         if (!name) return;
+        const phone = state.pendingPhone || state.user.phone || '';
         state.user.name = name;
-        saveUser();
+        state.user.handle = normalizeHandle(el.handleInput.value);
+        state.user.phone = phone;
+        state.user.isAdmin = phone === ADMIN_PHONE;
+        if (state.user.isAdmin && state.user.stars < 1000) {
+          state.user.stars = 9999;
+        }
+        saveAll();
         renderProfile();
+        renderUsers();
+        broadcastProfileSync();
         el.nameModal.classList.add('hidden');
         el.nameModal.classList.remove('flex');
-        if (state.socket && state.isConnected) {
-          state.socket.emit(SERVER_CONFIG.emitJoin, { user: state.user.name, color: state.user.color, room: state.activeRoom });
-        } else {
-          state.onlineUsers[0] = { name: state.user.name, color: state.user.color };
-          renderUsers();
-        }
+        if (state.user.isAdmin) showToast('👑 Вы вошли как Администратор!');
       });
 
       el.newRoomBtn.addEventListener('click', () => {
@@ -803,12 +1568,10 @@
         el.roomModal.classList.add('flex');
         el.roomNameInput.focus();
       });
-
       el.cancelRoomBtn.addEventListener('click', () => {
         el.roomModal.classList.add('hidden');
         el.roomModal.classList.remove('flex');
       });
-
       el.roomForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const name = el.roomNameInput.value.trim();
@@ -825,20 +1588,44 @@
 
       el.clearChatBtn.addEventListener('click', () => {
         state.messagesByRoom[state.activeRoom] = [];
-        saveMessages();
+        saveAll();
         renderMessages();
+      });
+
+      el.closeUpModal.addEventListener('click', () => {
+        el.userProfileModal.classList.add('hidden');
+        el.userProfileModal.classList.remove('flex');
+      });
+      el.nftShopBtn.addEventListener('click', openNftShop);
+      el.closeNftModal.addEventListener('click', () => {
+        el.nftModal.classList.add('hidden');
+        el.nftModal.classList.remove('flex');
+      });
+      el.adminPanelBtn.addEventListener('click', openAdminModal);
+      el.closeAdminModal.addEventListener('click', () => {
+        el.adminModal.classList.add('hidden');
+        el.adminModal.classList.remove('flex');
+      });
+      document.querySelectorAll('.admin-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.adminTab = btn.dataset.atab;
+          renderAdminTab();
+        });
+      });
+      el.closeLightbox.addEventListener('click', () => {
+        el.lightboxModal.classList.add('hidden');
+        el.lightboxModal.classList.remove('flex');
       });
     }
 
-    // Старт
     loadSavedState();
-    initEmojiPicker();
     bindEvents();
     renderProfile();
     renderRooms();
+    renderUsers();
     renderMessages();
     loadSocketIoAndConnect();
-    if (!state.user.name) openNameModal();
+    if (!state.user.name || !state.user.phone) openAuthModal(false);
   </script>
 </body>
-                                                                                                           </html>
+              </html>
